@@ -12,13 +12,16 @@ export class RolesController {
   @Get()
   async list() {
     const rows = await this.rolesService.listSystemRoles();
-    return rows.map(({ key, name, description, scope, isSystem }) => ({
-      key,
-      name,
-      description,
-      scope,
-      isSystem,
-    }));
+    return rows.map(
+      ({ key, name, description, scope, isSystem, userCount }) => ({
+        key,
+        name,
+        description,
+        scope,
+        isSystem,
+        userCount,
+      }),
+    );
   }
 
   @Get(':key/permissions')

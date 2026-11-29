@@ -15,6 +15,7 @@ describe('RolesController', () => {
         isSystem: true,
         createdAt: new Date(),
         updatedAt: new Date(),
+        userCount: 1,
       },
     ]);
     const module = await Test.createTestingModule({
@@ -31,6 +32,7 @@ describe('RolesController', () => {
         description: 'Full control',
         scope: 'platform',
         isSystem: true,
+        userCount: 1,
       },
     ]);
   });

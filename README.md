@@ -57,6 +57,18 @@ Seeding rules:
 - Adding an existing permission to a role's defaults does not grant it on existing databases;
   that needs a migration or an admin change.
 
+### Users
+
+| Table | Contents |
+|---|---|
+| `users` | one sign-in identity per person: name, mobile (E.164, unique), email (lower-case, unique), password hash (staff only, scrypt), status, soft delete |
+| `user_roles` | roles held by each user; `vendor_id` ties vendor roles to one vendor. A role still held by users cannot be deleted |
+
+**First Super Admin:** set `SUPER_ADMIN_NAME`, `SUPER_ADMIN_MOBILE` (with country code, e.g. `+919876543210`),
+optional `SUPER_ADMIN_EMAIL` and `SUPER_ADMIN_PASSWORD` (12+ characters). On the next start, if no active
+Super Admin exists, the app creates one (the log shows `Created the first Super Admin`). After that the
+variables are ignored: remove `SUPER_ADMIN_PASSWORD`. Invalid values stop the app with a clear error.
+
 Temporary public endpoints (until authentication is added):
 `GET /api/v1/roles`, `GET /api/v1/roles/{key}/permissions`, `GET /api/v1/permissions`.
 

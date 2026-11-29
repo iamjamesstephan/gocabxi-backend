@@ -1,3 +1,4 @@
+import { PasswordHasher } from '@nestjs/authentication';
 import { NestFactory } from '@nestjs/core';
 import { ConfigService } from '@nestjs/config';
 import { getDrizzleToken } from '@nestjs/drizzle';
@@ -6,6 +7,7 @@ import { AppModule } from './app.module.js';
 import type { Database } from './database/database.module.js';
 import { migrateAndSeed } from './database/migrate.js';
 import { setupApp } from './setup-app.js';
+import { bootstrapSuperAdmin } from './users/bootstrap-super-admin.js';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
@@ -15,7 +17,18 @@ async function bootstrap() {
   const config = app.get(ConfigService);
   if (config.get<string>('DB_MIGRATE_ON_START', 'true') !== 'false') {
     // Fail fast: an app on an out-of-date schema must not serve traffic.
-    await migrateAndSeed(app.get<Database>(getDrizzleToken()));
+    const db = app.get<Database>(getDrizzleToken());
+    await migrateAndSeed(db);
+    await bootstrapSuperAdmin(
+      db,
+      {
+        name: config.get<string>('SUPER_ADMIN_NAME'),
+        mobile: config.get<string>('SUPER_ADMIN_MOBILE'),
+        email: config.get<string>('SUPER_ADMIN_EMAIL'),
+        password: config.get<string>('SUPER_ADMIN_PASSWORD'),
+      },
+      new PasswordHasher(),
+    );
   }
 
   const swaggerConfig = new DocumentBuilder()

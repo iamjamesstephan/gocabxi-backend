@@ -2,6 +2,7 @@
 // read the generated SQL in ./drizzle and commit it.
 import { sql } from 'drizzle-orm';
 import {
+  type AnyPgColumn,
   boolean,
   index,
   pgEnum,
@@ -99,5 +100,90 @@ export const rolePermissions = pgTable(
     primaryKey({ columns: [t.roleId, t.permissionId] }),
     // The primary key covers lookups by role; this covers "who has permission X".
     index('role_permissions_permission_idx').on(t.permissionId),
+  ],
+);
+
+/** Account state. Only `active` users can sign in or be assigned work. */
+export const userStatus = pgEnum('user_status', [
+  'active',
+  'inactive',
+  'suspended',
+]);
+
+/**
+ * One sign-in identity per person: staff, vendor users, drivers and customers
+ * (SRS §29 `users`). Profile data specific to drivers, customers or vendors
+ * goes in their own tables, linked by `user_id`.
+ */
+export const users = pgTable(
+  'users',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    fullName: varchar('full_name', { length: 150 }).notNull(),
+    /** E.164, e.g. `+919876543210`. Used for OTP sign-in. */
+    mobile: varchar('mobile', { length: 20 }).notNull(),
+    /** Stored lower-case. */
+    email: varchar('email', { length: 255 }),
+    /** scrypt hash; set only for accounts that sign in with a password (staff). */
+    passwordHash: text('password_hash'),
+    status: userStatus('status').notNull().default('active'),
+    /** Internal staff only (Super Admin UI §24). */
+    department: varchar('department', { length: 100 }),
+    mobileVerifiedAt: timestamp('mobile_verified_at', { withTimezone: true }),
+    emailVerifiedAt: timestamp('email_verified_at', { withTimezone: true }),
+    lastLoginAt: timestamp('last_login_at', { withTimezone: true }),
+    createdBy: uuid('created_by').references((): AnyPgColumn => users.id, {
+      onDelete: 'set null',
+    }),
+    ...timestamps,
+    /** Soft delete: the row stays for audit; mobile and email become free again. */
+    deletedAt: timestamp('deleted_at', { withTimezone: true }),
+  },
+  (t) => [
+    uniqueIndex('users_mobile_unique')
+      .on(t.mobile)
+      .where(sql`${t.deletedAt} is null`),
+    uniqueIndex('users_email_unique')
+      .on(t.email)
+      .where(sql`${t.deletedAt} is null and ${t.email} is not null`),
+  ],
+);
+
+export type User = typeof users.$inferSelect;
+export type NewUser = typeof users.$inferInsert;
+
+/**
+ * Roles held by a user. `vendor_id` ties a vendor-scoped role (Vendor Admin,
+ * Vendor Dispatcher, custom vendor roles) to one vendor, so the user only sees
+ * that vendor's data (SRS §5.1). Platform, driver and customer roles leave it
+ * null. The FK to vendors is added with the vendors table.
+ */
+export const userRoles = pgTable(
+  'user_roles',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    roleId: uuid('role_id')
+      .notNull()
+      .references(() => roles.id, { onDelete: 'restrict' }),
+    vendorId: uuid('vendor_id'),
+    createdBy: uuid('created_by').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('user_roles_user_role_unique')
+      .on(t.userId, t.roleId)
+      .where(sql`${t.vendorId} is null`),
+    uniqueIndex('user_roles_user_role_vendor_unique')
+      .on(t.userId, t.roleId, t.vendorId)
+      .where(sql`${t.vendorId} is not null`),
+    index('user_roles_role_idx').on(t.roleId),
+    index('user_roles_vendor_idx').on(t.vendorId),
   ],
 );
