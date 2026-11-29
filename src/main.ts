@@ -1,4 +1,5 @@
 import { PasswordHasher } from '@nestjs/authentication';
+import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { ConfigService } from '@nestjs/config';
 import { getDrizzleToken } from '@nestjs/drizzle';
@@ -19,6 +20,9 @@ async function bootstrap() {
     // Fail fast: an app on an out-of-date schema must not serve traffic.
     const db = app.get<Database>(getDrizzleToken());
     await migrateAndSeed(db);
+
+    // Not fatal: a mistake in SUPER_ADMIN_* must not take the API down.
+    // The error is logged; fix the variables and redeploy.
     await bootstrapSuperAdmin(
       db,
       {
@@ -28,6 +32,10 @@ async function bootstrap() {
         password: config.get<string>('SUPER_ADMIN_PASSWORD'),
       },
       new PasswordHasher(),
+    ).catch((error: unknown) =>
+      new Logger('SuperAdmin').error(
+        error instanceof Error ? error.message : String(error),
+      ),
     );
   }
 

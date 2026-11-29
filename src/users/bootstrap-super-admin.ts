@@ -21,8 +21,8 @@ export type BootstrapResult = 'created' | 'exists' | 'skipped';
  * has none. Does nothing once an active Super Admin exists, so the settings can
  * (and should) be removed after the first successful start.
  *
- * Throws on invalid settings, so a typo stops the deploy instead of leaving the
- * platform without an administrator.
+ * Throws on invalid settings with a message naming each problem (main.ts logs
+ * it and keeps the API running).
  */
 export async function bootstrapSuperAdmin(
   db: PgAsyncDatabase<any, any>,

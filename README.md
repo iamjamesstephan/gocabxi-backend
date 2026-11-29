@@ -67,7 +67,7 @@ Seeding rules:
 **First Super Admin:** set `SUPER_ADMIN_NAME`, `SUPER_ADMIN_MOBILE` (with country code, e.g. `+919876543210`),
 optional `SUPER_ADMIN_EMAIL` and `SUPER_ADMIN_PASSWORD` (12+ characters). On the next start, if no active
 Super Admin exists, the app creates one (the log shows `Created the first Super Admin`). After that the
-variables are ignored: remove `SUPER_ADMIN_PASSWORD`. Invalid values stop the app with a clear error.
+variables are ignored: remove `SUPER_ADMIN_PASSWORD`. Invalid values are logged as an error (the API keeps running without creating the account): fix them and redeploy.
 
 Temporary public endpoints (until authentication is added):
 `GET /api/v1/roles`, `GET /api/v1/roles/{key}/permissions`, `GET /api/v1/permissions`.
