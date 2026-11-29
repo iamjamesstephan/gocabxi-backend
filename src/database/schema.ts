@@ -5,6 +5,7 @@ import {
   type AnyPgColumn,
   boolean,
   index,
+  jsonb,
   pgEnum,
   pgTable,
   primaryKey,
@@ -187,3 +188,50 @@ export const userRoles = pgTable(
     index('user_roles_vendor_idx').on(t.vendorId),
   ],
 );
+
+export const auditResult = pgEnum('audit_result', ['success', 'failure']);
+
+/**
+ * Append-only record of privileged and financial actions (SRS OPS-001..004,
+ * SEC-009, BR-020; Super Admin UI §29). A database trigger rejects UPDATE and
+ * DELETE. `actor_user_id` has no foreign key on purpose: entries must outlive
+ * the users they mention, and an FK action would have to update this table.
+ */
+export const auditLogs = pgTable(
+  'audit_logs',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    /** Null for actions taken by the system itself (see `actor_type`). */
+    actorUserId: uuid('actor_user_id'),
+    /** Role keys the actor held at the time, e.g. `{super_admin}`. */
+    actorRoles: text('actor_roles').array(),
+    actorType: varchar('actor_type', { length: 20 }).notNull().default('user'),
+    /** `<module>.<verb>`, e.g. `users.create`, `vendors.approve`, `auth.login`. */
+    action: varchar('action', { length: 100 }).notNull(),
+    /** Same module names as permissions, plus `auth`. */
+    module: varchar('module', { length: 50 }).notNull(),
+    entityType: varchar('entity_type', { length: 50 }),
+    entityId: varchar('entity_id', { length: 100 }),
+    previousValue: jsonb('previous_value'),
+    newValue: jsonb('new_value'),
+    /** Required by the app for overrides, reassignments and adjustments. */
+    reason: text('reason'),
+    result: auditResult('result').notNull().default('success'),
+    ipAddress: varchar('ip_address', { length: 45 }),
+    userAgent: text('user_agent'),
+    requestId: varchar('request_id', { length: 100 }),
+    metadata: jsonb('metadata'),
+    occurredAt: timestamp('occurred_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    index('audit_logs_occurred_at_idx').on(t.occurredAt),
+    index('audit_logs_actor_idx').on(t.actorUserId, t.occurredAt),
+    index('audit_logs_entity_idx').on(t.entityType, t.entityId),
+    index('audit_logs_module_action_idx').on(t.module, t.action, t.occurredAt),
+  ],
+);
+
+export type AuditLog = typeof auditLogs.$inferSelect;
+export type NewAuditLog = typeof auditLogs.$inferInsert;

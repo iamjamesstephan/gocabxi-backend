@@ -69,6 +69,17 @@ optional `SUPER_ADMIN_EMAIL` and `SUPER_ADMIN_PASSWORD` (12+ characters). On the
 Super Admin exists, the app creates one (the log shows `Created the first Super Admin`). After that the
 variables are ignored: remove `SUPER_ADMIN_PASSWORD`. Invalid values are logged as an error (the API keeps running without creating the account): fix them and redeploy.
 
+### Audit log
+
+`audit_logs` records privileged and financial actions: actor and their roles (or `system`), action
+(`<module>.<verb>`), record, previous and new values, reason, result, IP address, user agent and time.
+It is **append-only**: a database trigger rejects UPDATE, DELETE and TRUNCATE. Retention changes need a
+reviewed migration.
+
+Record entries with `AuditService.record(entry, tx)` (or `recordAudit(tx, entry)`), passing the
+transaction of the change so both commit together. Fields named like passwords, tokens, OTPs or secrets
+are replaced with `[redacted]`. The first Super Admin's creation is the first entry.
+
 Temporary public endpoints (until authentication is added):
 `GET /api/v1/roles`, `GET /api/v1/roles/{key}/permissions`, `GET /api/v1/permissions`.
 

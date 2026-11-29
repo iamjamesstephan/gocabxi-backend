@@ -2,6 +2,7 @@ import type { PasswordHasher } from '@nestjs/authentication';
 import { Logger } from '@nestjs/common';
 import { and, eq, isNull } from 'drizzle-orm';
 import type { PgAsyncDatabase } from 'drizzle-orm/pg-core';
+import { recordAudit } from '../audit/record-audit.js';
 import { roles, userRoles, users } from '../database/schema.js';
 import { maskMobile, normalizeEmail, normalizeMobile } from './contact.js';
 
@@ -109,6 +110,19 @@ export async function bootstrapSuperAdmin(
       })
       .returning({ id: users.id });
     await tx.insert(userRoles).values({ userId: user.id, roleId: role.id });
+    await recordAudit(tx, {
+      action: 'users.create',
+      module: 'users',
+      entityType: 'user',
+      entityId: user.id,
+      newValue: {
+        fullName: name,
+        mobile: maskMobile(mobile!),
+        email,
+        roles: ['super_admin'],
+      },
+      reason: 'First Super Admin created from SUPER_ADMIN_* settings',
+    });
   });
 
   logger.log(
