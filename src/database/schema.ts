@@ -3,8 +3,10 @@
 import { sql } from 'drizzle-orm';
 import {
   boolean,
+  index,
   pgEnum,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   uniqueIndex,
@@ -59,3 +61,43 @@ export const roles = pgTable(
 
 export type Role = typeof roles.$inferSelect;
 export type NewRole = typeof roles.$inferInsert;
+
+/** One row per `<module>.<action>` in src/permissions/permission-catalog.ts. */
+export const permissions = pgTable(
+  'permissions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    /** e.g. `bookings.view`. Code refers to permissions by key. */
+    key: varchar('key', { length: 100 }).notNull().unique(),
+    module: varchar('module', { length: 50 }).notNull(),
+    action: varchar('action', { length: 50 }).notNull(),
+    description: text('description'),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex('permissions_module_action_unique').on(t.module, t.action),
+  ],
+);
+
+export type Permission = typeof permissions.$inferSelect;
+
+/** Which role has which permission. Super Admin edits these rows. */
+export const rolePermissions = pgTable(
+  'role_permissions',
+  {
+    roleId: uuid('role_id')
+      .notNull()
+      .references(() => roles.id, { onDelete: 'cascade' }),
+    permissionId: uuid('permission_id')
+      .notNull()
+      .references(() => permissions.id, { onDelete: 'cascade' }),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.roleId, t.permissionId] }),
+    // The primary key covers lookups by role; this covers "who has permission X".
+    index('role_permissions_permission_idx').on(t.permissionId),
+  ],
+);

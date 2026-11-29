@@ -2,6 +2,8 @@ import { join } from 'node:path';
 import { Logger } from '@nestjs/common';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
+import type { PgAsyncDatabase } from 'drizzle-orm/pg-core';
+import { seedPermissions } from '../permissions/seed-permissions.js';
 import { seedSystemRoles } from '../roles/system-roles.js';
 
 /** ./drizzle at the project root, from both src/database and dist/database. */
@@ -22,6 +24,16 @@ export async function migrateAndSeed(db: NodePgDatabase): Promise<void> {
   const logger = new Logger('Database');
   logger.log('Applying migrations...');
   await migrate(db, { migrationsFolder: MIGRATIONS_FOLDER });
+  const { created } = await seedReferenceData(db);
+  logger.log(
+    `Migrations applied; system roles and permissions seeded (${created} new permissions)`,
+  );
+}
+
+/** System roles, then the permission catalog and default grants. Idempotent. */
+export async function seedReferenceData(
+  db: PgAsyncDatabase<any, any>,
+): Promise<{ created: number }> {
   await seedSystemRoles(db);
-  logger.log('Migrations applied and system roles seeded');
+  return seedPermissions(db);
 }

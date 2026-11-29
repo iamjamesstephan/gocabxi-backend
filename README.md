@@ -37,18 +37,33 @@ npm run db:migrate                             # applies pending migrations manu
 npm run db:studio                              # optional: browse the database
 ```
 
-On startup the app applies pending migrations and seeds the system roles
-(`src/roles/system-roles.ts`), then starts serving. If that fails it exits rather
-than run on an out-of-date schema. Set `DB_MIGRATE_ON_START=false` to skip this,
-for example when no local database is running.
+On startup the app applies pending migrations and seeds reference data, then
+starts serving. If that fails it exits rather than run on an out-of-date schema.
+Set `DB_MIGRATE_ON_START=false` to skip this, for example when no local database
+is running.
 
-Current tables: `roles` (10 system roles from the SRS; vendors can later add custom roles).
-`GET /api/v1/roles` lists them. It is public only until authentication is added.
+### Roles and permissions
+
+| Table | Contents | Source of truth |
+|---|---|---|
+| `roles` | 10 system roles from the SRS (vendors can later add custom roles) | `src/roles/system-roles.ts` |
+| `permissions` | `<module>.<action>` keys, e.g. `bookings.view` | `src/permissions/permission-catalog.ts` |
+| `role_permissions` | which role has which permission | defaults in `src/permissions/default-role-permissions.ts` |
+
+Seeding rules:
+- `super_admin` is given every permission on each start.
+- A new permission is granted to the roles whose defaults list it, once, when it is first created.
+  Later edits to a role's permissions (by Super Admin) are kept across restarts.
+- Adding an existing permission to a role's defaults does not grant it on existing databases;
+  that needs a migration or an admin change.
+
+Temporary public endpoints (until authentication is added):
+`GET /api/v1/roles`, `GET /api/v1/roles/{key}/permissions`, `GET /api/v1/permissions`.
 
 ## Tests
 
 ```bash
-npm run test       # unit tests (roles tests run the real migrations on in-process PostgreSQL via PGlite)
+npm run test       # unit tests (*.pg.spec.ts run the real migrations on in-process PostgreSQL via PGlite)
 npm run test:e2e   # end-to-end tests
 ```
 
