@@ -8,7 +8,7 @@ import { AppModule } from './app.module.js';
 import type { Database } from './database/database.module.js';
 import { migrateAndSeed } from './database/migrate.js';
 import { setupApp } from './setup-app.js';
-import { bootstrapSuperAdmin } from './users/bootstrap-super-admin.js';
+import { bootstrapSuperAdmin } from './users/bootstrap-super-admin.js'; 
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
