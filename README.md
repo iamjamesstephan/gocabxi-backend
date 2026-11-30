@@ -101,8 +101,22 @@ Every route needs `Authorization: Bearer <access token>` unless marked `@Public(
 - `JWT_SECRET` (32+ bytes) signs access tokens. If it is missing, the app logs an error and uses a
   temporary key, so every sign-in ends at restart.
 
-Temporary public endpoints (until permission checks are added):
-`GET /api/v1/roles`, `GET /api/v1/roles/{key}/permissions`, `GET /api/v1/permissions`.
+### Permission checks
+
+Every route must declare who may call it, or it answers 403 (deny by default):
+
+| Decorator | Who may call |
+|---|---|
+| `@Public()` | anyone (health, sign-in) |
+| `@Can.Anyone()` | any signed-in user; the service decides what they see (`/auth/me`) |
+| `@RequirePermission('vendors.approve')` | users whose roles grant that permission; Super Admin always |
+
+- No token: `401`. Signed in without the permission: `403` (the log says which check refused whom).
+- `GET /api/v1/roles`, `/roles/{key}/permissions` and `/permissions` need `roles.view`.
+- Permission lists are cached in Redis for 5 minutes. After changing a user's roles call
+  `UserPermissionsService.invalidateUser(id)`; after changing a role's permissions, `invalidateAll()`.
+- Data scope: `vendorScope(user)` returns `'all'` for platform staff, otherwise the vendor ids the
+  user's vendor roles are tied to. Vendor queries must filter by it (SRS BR-004).
 
 ## Tests
 

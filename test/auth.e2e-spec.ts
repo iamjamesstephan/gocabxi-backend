@@ -32,10 +32,8 @@ describe('Auth (e2e)', () => {
     await close();
   });
 
-  it('keeps health and the temporary role endpoints public', async () => {
+  it('keeps health public', async () => {
     await http().get('/api/v1/health').expect(200);
-    await http().get('/api/v1/roles').expect(200);
-    await http().get('/api/v1/permissions').expect(200);
   });
 
   it('rejects a protected route without a token', async () => {
@@ -61,7 +59,7 @@ describe('Auth (e2e)', () => {
       200,
     );
     expect(byEmail.body.user.roles).toEqual([
-      { key: 'super_admin', vendorId: null },
+      { key: 'super_admin', scope: 'platform', vendorId: null },
     ]);
 
     const res = await login('+91 98765 43210', ADMIN.password).expect(200);

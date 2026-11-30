@@ -4,8 +4,12 @@ export interface AuthUser {
   fullName: string;
   mobile: string;
   email: string | null;
-  /** Role keys held, with the vendor each vendor-scoped role is tied to. */
-  roles: { key: string; vendorId: string | null }[];
+  /** Roles held, with the vendor each vendor-scoped role is tied to. */
+  roles: {
+    key: string;
+    scope: 'platform' | 'vendor' | 'driver' | 'customer';
+    vendorId: string | null;
+  }[];
 }
 
 declare module '@nestjs/authentication' {

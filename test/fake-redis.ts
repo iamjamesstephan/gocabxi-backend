@@ -1,7 +1,7 @@
 /** In-memory stand-in for the ioredis calls the app makes, for e2e tests. */
 export class FakeRedis {
   status = 'ready';
-  private values = new Map<string, number>();
+  private values = new Map<string, any>();
   private expiries = new Map<string, number>();
 
   private alive(key: string) {
@@ -16,8 +16,14 @@ export class FakeRedis {
   async get(key: string) {
     return this.alive(key) ? String(this.values.get(key)) : null;
   }
+  async set(key: string, value: string, mode?: 'EX', seconds?: number) {
+    this.values.set(key, value);
+    if (mode === 'EX' && seconds) this.expire(key, seconds);
+    else this.expiries.delete(key);
+    return 'OK';
+  }
   async incr(key: string) {
-    const next = (this.alive(key) ? this.values.get(key)! : 0) + 1;
+    const next = (this.alive(key) ? Number(this.values.get(key)) : 0) + 1;
     this.values.set(key, next);
     return next;
   }

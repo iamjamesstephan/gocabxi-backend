@@ -11,6 +11,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { CurrentUser, Public, TokenService } from '@nestjs/authentication';
+import { Can } from '@nestjs/authorization';
 import {
   ApiBearerAuth,
   ApiNoContentResponse,
@@ -134,6 +135,7 @@ export class AuthController {
 
   /** Signs out every device of the current user. */
   @Post('logout-all')
+  @Can.Anyone()
   @HttpCode(204)
   @ApiBearerAuth()
   @ApiNoContentResponse()
@@ -156,6 +158,7 @@ export class AuthController {
 
   /** The signed-in user, their roles and their permissions. */
   @Get('me')
+  @Can.Anyone()
   @ApiBearerAuth()
   @ApiOkResponse({ description: 'The current user' })
   @ApiUnauthorizedResponse({ description: 'Missing or invalid access token' })

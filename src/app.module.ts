@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
+import { AccessModule } from './access/access.module.js';
 import { AuditModule } from './audit/audit.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { DatabaseModule } from './database/database.module.js';
@@ -14,7 +15,8 @@ import { RolesModule } from './roles/roles.module.js';
     DatabaseModule,
     RedisModule,
     AuditModule,
-    AuthModule,
+    AuthModule, // before AccessModule: authentication sets the user first
+    AccessModule,
     RolesModule,
     PermissionsModule,
   ],

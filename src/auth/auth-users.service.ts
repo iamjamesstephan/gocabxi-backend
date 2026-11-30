@@ -39,7 +39,11 @@ export class AuthUsersService {
       );
     if (!user) return null;
     const held = await this.db
-      .select({ key: roles.key, vendorId: userRoles.vendorId })
+      .select({
+        key: roles.key,
+        scope: roles.scope,
+        vendorId: userRoles.vendorId,
+      })
       .from(userRoles)
       .innerJoin(roles, eq(roles.id, userRoles.roleId))
       .where(eq(userRoles.userId, id))

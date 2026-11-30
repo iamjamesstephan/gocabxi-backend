@@ -1,11 +1,10 @@
 import { Controller, Get } from '@nestjs/common';
-import { Public } from '@nestjs/authentication';
-import { ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { RequirePermission } from '../access/permission.policy.js';
 import { PermissionsService } from './permissions.service.js';
 
-// TEMPORARY: public so the migrations can be checked on the live server.
-// Restrict to staff with the `roles.view` permission when permission checks are added.
-@Public()
+@RequirePermission('roles.view')
+@ApiBearerAuth()
 @ApiTags('permissions')
 @Controller({ path: 'permissions', version: '1' })
 export class PermissionsController {
