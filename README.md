@@ -80,7 +80,28 @@ Record entries with `AuditService.record(entry, tx)` (or `recordAudit(tx, entry)
 transaction of the change so both commit together. Fields named like passwords, tokens, OTPs or secrets
 are replaced with `[redacted]`. The first Super Admin's creation is the first entry.
 
-Temporary public endpoints (until authentication is added):
+### Authentication (staff sign-in)
+
+Every route needs `Authorization: Bearer <access token>` unless marked `@Public()`
+(health checks, sign-in, and for now the role/permission listings).
+
+| Endpoint | |
+|---|---|
+| `POST /api/v1/auth/login` | `{ identifier, password }`; identifier is an email or a mobile number with country code. Returns `accessToken` (15 min), `refreshToken` (30 days, rotates), `user` |
+| `POST /api/v1/auth/refresh` | `{ refreshToken }`: a new pair. Each refresh token works once; reusing one revokes that sign-in |
+| `POST /api/v1/auth/logout` | `{ refreshToken }`: signs out this device |
+| `POST /api/v1/auth/logout-all` | signs out every device (needs a bearer token) |
+| `GET /api/v1/auth/me` | the user, roles and permission keys |
+
+- Users are reloaded on every request: suspending or deleting a user takes effect at once.
+- Wrong password and unknown account get the same `401 Invalid credentials`.
+- 5 failed attempts per account (20 per IP) in 15 minutes return `429` with `Retry-After` (counted in Redis).
+- Sign-ins (both results), sign-out everywhere and refresh-token reuse are written to `audit_logs`.
+- Refresh tokens are stored hashed in PostgreSQL (`refresh_tokens`, `revoked_refresh_token_families`).
+- `JWT_SECRET` (32+ bytes) signs access tokens. If it is missing, the app logs an error and uses a
+  temporary key, so every sign-in ends at restart.
+
+Temporary public endpoints (until permission checks are added):
 `GET /api/v1/roles`, `GET /api/v1/roles/{key}/permissions`, `GET /api/v1/permissions`.
 
 ## Tests

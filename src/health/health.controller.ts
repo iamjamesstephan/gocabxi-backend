@@ -4,6 +4,7 @@ import {
   Inject,
   ServiceUnavailableException,
 } from '@nestjs/common';
+import { Public } from '@nestjs/authentication';
 import { InjectDrizzle } from '@nestjs/drizzle';
 import { ApiTags } from '@nestjs/swagger';
 import { sql } from 'drizzle-orm';
@@ -22,6 +23,7 @@ function withTimeout<T>(promise: Promise<T>, ms = 3000): Promise<T> {
   ]);
 }
 
+@Public()
 @ApiTags('health')
 @Controller({ path: 'health', version: '1' })
 export class HealthController {

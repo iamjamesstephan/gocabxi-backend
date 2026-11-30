@@ -235,3 +235,44 @@ export const auditLogs = pgTable(
 
 export type AuditLog = typeof auditLogs.$inferSelect;
 export type NewAuditLog = typeof auditLogs.$inferInsert;
+
+/**
+ * Refresh tokens for @nestjs/authentication's TokenService. `id` is the
+ * SHA-256 of the token (the token itself is never stored). Rows of one sign-in
+ * share `family_id`; reusing a spent token revokes the family.
+ * `user_id` is text with no FK: the store contract works with any user id.
+ */
+export const refreshTokens = pgTable(
+  'refresh_tokens',
+  {
+    id: text('id').primaryKey(),
+    familyId: text('family_id').notNull(),
+    userId: text('user_id').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    familyExpiresAt: timestamp('family_expires_at', {
+      withTimezone: true,
+    }).notNull(),
+    usedAt: timestamp('used_at', { withTimezone: true }),
+    claims: jsonb('claims'),
+  },
+  (t) => [
+    index('refresh_tokens_family_idx').on(t.familyId),
+    index('refresh_tokens_user_idx').on(t.userId),
+    index('refresh_tokens_family_expires_idx').on(t.familyExpiresAt),
+  ],
+);
+
+/** Revoked refresh-token families; covers tokens of the family saved later too. */
+export const revokedRefreshTokenFamilies = pgTable(
+  'revoked_refresh_token_families',
+  {
+    familyId: text('family_id').primaryKey(),
+    revokedAt: timestamp('revoked_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    /** When the row can be deleted: the family can't be used past this anyway. */
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [index('revoked_families_expires_idx').on(t.expiresAt)],
+);
