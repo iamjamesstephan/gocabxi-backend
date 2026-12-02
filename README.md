@@ -148,6 +148,28 @@ Admin (`/api/v1/admin/...`): list and view need `master_data.view` (Admin, Opera
 Every change is audited with the previous and new values. Fares are not stored here: they belong to
 the pricing rules.
 
+### Pricing
+
+`pricing_rules` (SRS §11): one row per service type × vehicle category, optionally for a pickup city or a
+fixed route (pickup city → drop city). **Amounts are integer paise** (₹1 = 100).
+
+| Method | Fare |
+|---|---|
+| `per_km` | base + (billable km − included km) × per-km rate; billable km ≥ `minKmPerDay` × days |
+| `fixed` | flat fare; extra km past `includedKm` when set (airport, fixed routes) |
+| `package` | local rental (e.g. 8 h / 80 km) + extra km + extra hours |
+
+Then driver allowance (included / charged per day / excluded), night charge (pickup in the night window,
+IST, default 22:00-06:00), toll / parking / permit (included adds the estimate; excluded or at actual
+are reported, not charged), minimum fare, discount, GST (`taxRateBp`, default 500 = 5%).
+
+- Which rule applies: active, in effect at pickup time; route beats pickup city beats the all-cities
+  default; then the latest `effectiveFrom`. Schedule a price change with a future `effectiveFrom`.
+- `POST /api/v1/admin/pricing-rules/preview` returns the applicable rule and the fare breakdown.
+- Admin: `GET/POST/PATCH /api/v1/admin/pricing-rules` with `pricing.view/create/edit`; every change is
+  audited with previous values. Withdraw a rule with `isActive: false`.
+- The calculation is a pure function (`src/pricing/fare-calculator.ts`) with unit tests.
+
 ## Tests
 
 ```bash

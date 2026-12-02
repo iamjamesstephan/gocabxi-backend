@@ -13,6 +13,7 @@ import {
   pgTable,
   primaryKey,
   text,
+  time,
   timestamp,
   uniqueIndex,
   uuid,
@@ -385,3 +386,147 @@ export const cityServiceTypes = pgTable(
     index('city_service_types_service_idx').on(t.serviceTypeId),
   ],
 );
+
+// ---------------------------------------------------------------------------
+// Pricing (SRS §11; Super Admin UI §14). Money is integer paise (₹1 = 100).
+// ---------------------------------------------------------------------------
+
+/**
+ * How the trip part of a fare is calculated:
+ * - `per_km`: base fare + (billable km − included km) × per-km rate.
+ *   Billable km is at least `min_km_per_day` × days (outstation round trips).
+ * - `fixed`: a flat fare (airport transfers, fixed routes), with extra-km
+ *   charging past `included_km` when set.
+ * - `package`: local rental, e.g. 8 hours / 80 km, with extra-km and
+ *   extra-hour rates.
+ */
+export const pricingMethod = pgEnum('pricing_method', [
+  'per_km',
+  'fixed',
+  'package',
+]);
+
+/** Driver allowance shown as "Included", "₹150" (charged per day) or "Excluded". */
+export const driverAllowanceMode = pgEnum('driver_allowance_mode', [
+  'included',
+  'charged',
+  'excluded',
+]);
+
+/**
+ * Toll, parking and permit charges: `included` adds the configured estimate to
+ * the fare; `excluded` means the customer pays them directly; `actual` means
+ * they are billed after the trip from receipts.
+ */
+export const chargePolicy = pgEnum('charge_policy', [
+  'included',
+  'excluded',
+  'actual',
+]);
+
+export const pricingRules = pgTable(
+  'pricing_rules',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    name: varchar('name', { length: 150 }).notNull(),
+    serviceTypeId: uuid('service_type_id')
+      .notNull()
+      .references(() => serviceTypes.id, { onDelete: 'restrict' }),
+    vehicleCategoryId: uuid('vehicle_category_id')
+      .notNull()
+      .references(() => vehicleCategories.id, { onDelete: 'restrict' }),
+    /** Pickup city; null = default for every city. */
+    cityId: uuid('city_id').references(() => cities.id, {
+      onDelete: 'restrict',
+    }),
+    /** Drop city for a fixed route (needs `city_id`); null = any destination. */
+    destinationCityId: uuid('destination_city_id').references(() => cities.id, {
+      onDelete: 'restrict',
+    }),
+    method: pricingMethod('method').notNull(),
+
+    baseFarePaise: integer('base_fare_paise').notNull().default(0),
+    perKmPaise: integer('per_km_paise').notNull().default(0),
+    includedKm: integer('included_km').notNull().default(0),
+    extraKmPaise: integer('extra_km_paise').notNull().default(0),
+    minKmPerDay: integer('min_km_per_day').notNull().default(0),
+    packageHours: integer('package_hours'),
+    extraHourPaise: integer('extra_hour_paise').notNull().default(0),
+
+    driverAllowanceMode: driverAllowanceMode('driver_allowance_mode')
+      .notNull()
+      .default('included'),
+    /** Per day, when charged. */
+    driverAllowancePaise: integer('driver_allowance_paise')
+      .notNull()
+      .default(0),
+
+    nightChargePaise: integer('night_charge_paise').notNull().default(0),
+    /** Night window in local time (IST); may cross midnight. */
+    nightStart: time('night_start').notNull().default('22:00'),
+    nightEnd: time('night_end').notNull().default('06:00'),
+
+    /** Shown in the quote; charged after the trip. */
+    waitingFreeMinutes: integer('waiting_free_minutes').notNull().default(0),
+    waitingPerMinutePaise: integer('waiting_per_minute_paise')
+      .notNull()
+      .default(0),
+
+    tollPolicy: chargePolicy('toll_policy').notNull().default('excluded'),
+    tollPaise: integer('toll_paise').notNull().default(0),
+    parkingPolicy: chargePolicy('parking_policy').notNull().default('excluded'),
+    parkingPaise: integer('parking_paise').notNull().default(0),
+    permitPolicy: chargePolicy('permit_policy').notNull().default('excluded'),
+    permitPaise: integer('permit_paise').notNull().default(0),
+
+    minimumFarePaise: integer('minimum_fare_paise').notNull().default(0),
+    /** GST in basis points: 500 = 5%. */
+    taxRateBp: integer('tax_rate_bp').notNull().default(500),
+
+    effectiveFrom: timestamp('effective_from', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    effectiveUntil: timestamp('effective_until', { withTimezone: true }),
+    isActive: boolean('is_active').notNull().default(true),
+    createdBy: uuid('created_by').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    ...timestamps,
+  },
+  (t) => [
+    index('pricing_rules_lookup_idx').on(
+      t.serviceTypeId,
+      t.vehicleCategoryId,
+      t.cityId,
+      t.destinationCityId,
+    ),
+    check(
+      'pricing_rules_amounts_non_negative',
+      sql`${t.baseFarePaise} >= 0 and ${t.perKmPaise} >= 0 and ${t.includedKm} >= 0
+        and ${t.extraKmPaise} >= 0 and ${t.minKmPerDay} >= 0 and ${t.extraHourPaise} >= 0
+        and ${t.driverAllowancePaise} >= 0 and ${t.nightChargePaise} >= 0
+        and ${t.waitingFreeMinutes} >= 0 and ${t.waitingPerMinutePaise} >= 0
+        and ${t.tollPaise} >= 0 and ${t.parkingPaise} >= 0 and ${t.permitPaise} >= 0
+        and ${t.minimumFarePaise} >= 0`,
+    ),
+    check(
+      'pricing_rules_tax_rate_range',
+      sql`${t.taxRateBp} between 0 and 10000`,
+    ),
+    check(
+      'pricing_rules_destination_needs_city',
+      sql`${t.destinationCityId} is null or ${t.cityId} is not null`,
+    ),
+    check(
+      'pricing_rules_effective_order',
+      sql`${t.effectiveUntil} is null or ${t.effectiveUntil} > ${t.effectiveFrom}`,
+    ),
+    check(
+      'pricing_rules_package_hours',
+      sql`${t.method} <> 'package' or (${t.packageHours} is not null and ${t.packageHours} > 0)`,
+    ),
+  ],
+);
+
+export type PricingRule = typeof pricingRules.$inferSelect;
+export type NewPricingRule = typeof pricingRules.$inferInsert;
