@@ -10,6 +10,7 @@ import { PermissionsModule } from './permissions/permissions.module.js';
 import { PricingModule } from './pricing/pricing.module.js';
 import { RedisModule } from './redis/redis.module.js';
 import { RolesModule } from './roles/roles.module.js';
+import { SettingsModule } from './settings/settings.module.js';
 import { SmsModule } from './sms/sms.module.js';
 
 @Module({
@@ -19,6 +20,7 @@ import { SmsModule } from './sms/sms.module.js';
     RedisModule,
     AuditModule,
     SmsModule,
+    SettingsModule,
     AuthModule, // before AccessModule: authentication sets the user first
     AccessModule,
     RolesModule,

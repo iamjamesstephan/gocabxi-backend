@@ -21,16 +21,35 @@ const ALLOWANCE = ['included', 'charged', 'excluded'] as const;
 const POLICIES = ['included', 'excluded', 'actual'] as const;
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 /** ₹10,00,000: a sanity cap on any single amount. */
-const MAX_PAISE = 100_000_000;
+const MAX_RUPEES = 1_000_000;
 
-/** An amount in paise (₹1 = 100). */
-const Paise = () => (target: object, key: string) => {
+/** An amount in rupees with at most 2 decimals, e.g. 1300 or 12.5. */
+const Rupees = () => (target: object, key: string) => {
   IsOptional()(target, key);
-  IsInt()(target, key);
+  IsNumber({ maxDecimalPlaces: 2, allowNaN: false, allowInfinity: false })(
+    target,
+    key,
+  );
   Min(0)(target, key);
-  Max(MAX_PAISE)(target, key);
+  Max(MAX_RUPEES)(target, key);
 };
 
+/** Money pricing fields: API name (rupees) → column (paise). */
+export const RUPEE_FIELDS = {
+  baseFare: 'baseFarePaise',
+  perKmRate: 'perKmPaise',
+  extraKmRate: 'extraKmPaise',
+  extraHourRate: 'extraHourPaise',
+  driverAllowance: 'driverAllowancePaise',
+  nightCharge: 'nightChargePaise',
+  waitingPerMinute: 'waitingPerMinutePaise',
+  toll: 'tollPaise',
+  parking: 'parkingPaise',
+  permit: 'permitPaise',
+  minimumFare: 'minimumFarePaise',
+} as const;
+
+/** All amounts are rupees (₹), e.g. `"baseFare": 300`, `"perKmRate": 12.5`. */
 export class CreatePricingRuleDto {
   @ApiProperty({ example: 'Chennai sedan one way' })
   @IsString()
@@ -68,21 +87,26 @@ export class CreatePricingRuleDto {
   @IsIn(METHODS)
   method!: (typeof METHODS)[number];
 
-  @ApiPropertyOptional({ description: 'paise', example: 30000 })
-  @Paise()
-  baseFarePaise?: number;
-  @ApiPropertyOptional({ description: 'paise per km', example: 1200 })
-  @Paise()
-  perKmPaise?: number;
-  @ApiPropertyOptional({ example: 0 })
+  @ApiPropertyOptional({ description: '₹', example: 300 })
+  @Rupees()
+  baseFare?: number;
+  @ApiPropertyOptional({ description: '₹ per km', example: 12 })
+  @Rupees()
+  perKmRate?: number;
+  @ApiPropertyOptional({
+    description: 'km covered by the base fare',
+    example: 0,
+  })
   @IsOptional()
   @IsInt()
   @Min(0)
   @Max(10_000)
   includedKm?: number;
-  @ApiPropertyOptional({ description: 'paise per km beyond includedKm' })
-  @Paise()
-  extraKmPaise?: number;
+  @ApiPropertyOptional({
+    description: '₹ per km beyond includedKm (fixed, package)',
+  })
+  @Rupees()
+  extraKmRate?: number;
   @ApiPropertyOptional({
     description: 'Round trips: minimum km billed per day',
     example: 250,
@@ -101,29 +125,35 @@ export class CreatePricingRuleDto {
   @Min(1)
   @Max(24)
   packageHours?: number | null;
-  @ApiPropertyOptional({ description: 'paise per extra hour' })
-  @Paise()
-  extraHourPaise?: number;
+  @ApiPropertyOptional({ description: '₹ per extra hour' })
+  @Rupees()
+  extraHourRate?: number;
 
   @ApiPropertyOptional({ enum: ALLOWANCE, default: 'included' })
   @IsOptional()
   @IsIn(ALLOWANCE)
   driverAllowanceMode?: (typeof ALLOWANCE)[number];
-  @ApiPropertyOptional({ description: 'paise per day, when charged' })
-  @Paise()
-  driverAllowancePaise?: number;
+  @ApiPropertyOptional({ description: '₹ per day, when charged', example: 150 })
+  @Rupees()
+  driverAllowance?: number;
 
-  @ApiPropertyOptional({ description: 'paise' })
-  @Paise()
-  nightChargePaise?: number;
-  @ApiPropertyOptional({ example: '22:00', description: 'IST, HH:MM' })
+  @ApiPropertyOptional({ description: '₹' }) @Rupees() nightCharge?: number;
+  @ApiPropertyOptional({
+    example: '22:00',
+    nullable: true,
+    description: 'IST, HH:MM; omit to use the platform setting',
+  })
   @IsOptional()
   @Matches(HHMM, { message: 'nightStart must be HH:MM' })
-  nightStart?: string;
-  @ApiPropertyOptional({ example: '06:00', description: 'IST, HH:MM' })
+  nightStart?: string | null;
+  @ApiPropertyOptional({
+    example: '06:00',
+    nullable: true,
+    description: 'IST, HH:MM; omit to use the platform setting',
+  })
   @IsOptional()
   @Matches(HHMM, { message: 'nightEnd must be HH:MM' })
-  nightEnd?: string;
+  nightEnd?: string | null;
 
   @ApiPropertyOptional()
   @IsOptional()
@@ -131,44 +161,43 @@ export class CreatePricingRuleDto {
   @Min(0)
   @Max(1_440)
   waitingFreeMinutes?: number;
-  @ApiPropertyOptional({ description: 'paise per minute' })
-  @Paise()
-  waitingPerMinutePaise?: number;
+  @ApiPropertyOptional({ description: '₹ per minute' })
+  @Rupees()
+  waitingPerMinute?: number;
 
   @ApiPropertyOptional({ enum: POLICIES, default: 'excluded' })
   @IsOptional()
   @IsIn(POLICIES)
   tollPolicy?: (typeof POLICIES)[number];
-  @ApiPropertyOptional({ description: 'paise, added when included' })
-  @Paise()
-  tollPaise?: number;
+  @ApiPropertyOptional({ description: '₹, added when included' })
+  @Rupees()
+  toll?: number;
   @ApiPropertyOptional({ enum: POLICIES, default: 'excluded' })
   @IsOptional()
   @IsIn(POLICIES)
   parkingPolicy?: (typeof POLICIES)[number];
-  @ApiPropertyOptional({ description: 'paise, added when included' })
-  @Paise()
-  parkingPaise?: number;
+  @ApiPropertyOptional({ description: '₹, added when included' })
+  @Rupees()
+  parking?: number;
   @ApiPropertyOptional({ enum: POLICIES, default: 'excluded' })
   @IsOptional()
   @IsIn(POLICIES)
   permitPolicy?: (typeof POLICIES)[number];
-  @ApiPropertyOptional({ description: 'paise, added when included' })
-  @Paise()
-  permitPaise?: number;
+  @ApiPropertyOptional({ description: '₹, added when included' })
+  @Rupees()
+  permit?: number;
 
-  @ApiPropertyOptional({ description: 'paise' })
-  @Paise()
-  minimumFarePaise?: number;
+  @ApiPropertyOptional({ description: '₹' }) @Rupees() minimumFare?: number;
   @ApiPropertyOptional({
-    description: 'GST in basis points: 500 = 5%',
-    default: 500,
+    nullable: true,
+    example: 5,
+    description: 'GST %; omit to use the platform setting',
   })
   @IsOptional()
-  @IsInt()
+  @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
-  @Max(10_000)
-  taxRateBp?: number;
+  @Max(100)
+  gstRatePercent?: number | null;
 
   @ApiPropertyOptional({ description: 'ISO date-time; default now' })
   @IsOptional()
@@ -233,10 +262,5 @@ export class FarePreviewDto {
   @Max(24)
   hours?: number;
 
-  @ApiPropertyOptional({ description: 'paise' })
-  @IsOptional()
-  @IsInt()
-  @Min(0)
-  @Max(MAX_PAISE)
-  discountPaise?: number;
+  @ApiPropertyOptional({ description: '₹' }) @Rupees() discount?: number;
 }

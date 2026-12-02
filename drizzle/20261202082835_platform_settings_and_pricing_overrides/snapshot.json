@@ -1,0 +1,267 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "b74e410c-e69c-473c-927c-8eff754c846a",
+  "prevIds": [
+    "8d614e4e-1ca5-461b-bb34-1b5d10fd59df"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "platform_settings"
+      ],
+      "writes": [
+        "s|tbl|public.platform_settings",
+        "n|tbl|public.platform_settings",
+        "e|tbl|public.platform_settings",
+        "n|rel|public.platform_settings",
+        "n|type|public.platform_settings",
+        "n|rel|public.platform_settings_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "pricing_rules",
+        "night_start"
+      ],
+      "writes": [
+        "s|colprop|public.pricing_rules.night_start.notNull",
+        "s|colprop|public.pricing_rules.night_start.default"
+      ],
+      "reads": [
+        "n|tbl|public.pricing_rules",
+        "n|sch|public",
+        "n|col|public.pricing_rules.night_start"
+      ],
+      "sqlHash": "689ea10040efb8b4"
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "pricing_rules",
+        "night_end"
+      ],
+      "writes": [
+        "s|colprop|public.pricing_rules.night_end.notNull",
+        "s|colprop|public.pricing_rules.night_end.default"
+      ],
+      "reads": [
+        "n|tbl|public.pricing_rules",
+        "n|sch|public",
+        "n|col|public.pricing_rules.night_end"
+      ],
+      "sqlHash": "2a5bbdbcc1126b01"
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "pricing_rules",
+        "tax_rate_bp"
+      ],
+      "writes": [
+        "s|colprop|public.pricing_rules.tax_rate_bp.notNull",
+        "s|colprop|public.pricing_rules.tax_rate_bp.default"
+      ],
+      "reads": [
+        "n|tbl|public.pricing_rules",
+        "n|sch|public",
+        "n|col|public.pricing_rules.tax_rate_bp"
+      ],
+      "sqlHash": "e8720ba8150cb2f9"
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "platform_settings"
+      ],
+      "writes": [
+        "s|fk|public.platform_settings.platform_settings_updated_by_users_id_fkey",
+        "n|fk|public.platform_settings.platform_settings_updated_by_users_id_fkey",
+        "e|fk|public.platform_settings.platform_settings_updated_by_users_id_fkey",
+        "n|con|public.platform_settings.platform_settings_updated_by_users_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.platform_settings",
+        "n|sch|public",
+        "n|tbl|public.users",
+        "n|sch|public",
+        "n|col|public.platform_settings.updated_by",
+        "n|col|public.users.id",
+        "e|uniqueness|public.users.id"
+      ]
+    },
+    {
+      "statementType": "alter_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "pricing_rules"
+      ],
+      "writes": [
+        "s|ck|public.pricing_rules.pricing_rules_tax_rate_range"
+      ],
+      "reads": [
+        "n|tbl|public.pricing_rules",
+        "n|sch|public",
+        "n|col|public.pricing_rules.tax_rate_bp",
+        "e|col|public.pricing_rules.tax_rate_bp"
+      ],
+      "sqlHash": "7a6e8536744617d4"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "platform_settings",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "platform_settings",
+        "name": "key",
+        "type": "varchar(100)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "platform_settings",
+        "name": "value",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "platform_settings",
+        "name": "updated_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "platform_settings",
+        "name": "updated_by",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "platform_settings",
+        "name": "platform_settings_updated_by_users_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "updated_by"
+        ],
+        "schemaTo": "public",
+        "tableTo": "users",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "platform_settings",
+        "name": "platform_settings_pkey",
+        "columns": [
+          "key"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"pricing_rules\",\"night_start\"]",
+      "set": {
+        "notNull": false,
+        "default": null
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"pricing_rules\",\"night_end\"]",
+      "set": {
+        "notNull": false,
+        "default": null
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"pricing_rules\",\"tax_rate_bp\"]",
+      "set": {
+        "notNull": false,
+        "default": null
+      }
+    },
+    {
+      "op": "alter",
+      "key": "checks\u0000[\"public\",\"pricing_rules\",\"pricing_rules_tax_rate_range\"]",
+      "set": {
+        "value": "\"tax_rate_bp\" is null or \"tax_rate_bp\" between 0 and 10000"
+      }
+    }
+  ]
+}

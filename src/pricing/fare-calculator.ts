@@ -65,7 +65,7 @@ export interface FareBreakdown {
   };
 }
 
-/** Pricing fields a rule needs; a full `PricingRule` row satisfies it. */
+/** Pricing fields a rule needs, with GST and the night window resolved (see `withDefaults`). */
 export type FareRule = Pick<
   PricingRule,
   | 'method'
@@ -79,8 +79,6 @@ export type FareRule = Pick<
   | 'driverAllowanceMode'
   | 'driverAllowancePaise'
   | 'nightChargePaise'
-  | 'nightStart'
-  | 'nightEnd'
   | 'waitingFreeMinutes'
   | 'waitingPerMinutePaise'
   | 'tollPolicy'
@@ -90,8 +88,12 @@ export type FareRule = Pick<
   | 'permitPolicy'
   | 'permitPaise'
   | 'minimumFarePaise'
-  | 'taxRateBp'
->;
+> & {
+  /** Resolved from the rule or the platform setting (never null here). */
+  taxRateBp: number;
+  nightStart: string;
+  nightEnd: string;
+};
 
 /** Minutes since local midnight for `HH:MM[:SS]`. */
 function minutesOf(time: string): number {

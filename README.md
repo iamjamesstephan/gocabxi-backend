@@ -151,7 +151,11 @@ the pricing rules.
 ### Pricing
 
 `pricing_rules` (SRS §11): one row per service type × vehicle category, optionally for a pickup city or a
-fixed route (pickup city → drop city). **Amounts are integer paise** (₹1 = 100).
+fixed route (pickup city → drop city).
+
+**Money:** the API takes and returns **rupees** (`"baseFare": 1300`, `"perKmRate": 12.5`, at most 2
+decimals) and stores integer paise, so calculations are exact. Fares are not rounded: ₹1,732.50 is
+collected as ₹1,732.50. Formatting such as "₹1,26,500" is the frontend's job.
 
 | Method | Fare |
 |---|---|
@@ -160,8 +164,8 @@ fixed route (pickup city → drop city). **Amounts are integer paise** (₹1 = 1
 | `package` | local rental (e.g. 8 h / 80 km) + extra km + extra hours |
 
 Then driver allowance (included / charged per day / excluded), night charge (pickup in the night window,
-IST, default 22:00-06:00), toll / parking / permit (included adds the estimate; excluded or at actual
-are reported, not charged), minimum fare, discount, GST (`taxRateBp`, default 500 = 5%).
+IST), toll / parking / permit (included adds the estimate; excluded or at actual are reported, not
+charged), minimum fare, discount, GST.
 
 - Which rule applies: active, in effect at pickup time; route beats pickup city beats the all-cities
   default; then the latest `effectiveFrom`. Schedule a price change with a future `effectiveFrom`.
@@ -169,6 +173,19 @@ are reported, not charged), minimum fare, discount, GST (`taxRateBp`, default 50
 - Admin: `GET/POST/PATCH /api/v1/admin/pricing-rules` with `pricing.view/create/edit`; every change is
   audited with previous values. Withdraw a rule with `isActive: false`.
 - The calculation is a pure function (`src/pricing/fare-calculator.ts`) with unit tests.
+
+### Platform settings
+
+`GET /api/v1/admin/settings` (`settings.view`) and `PATCH` (`settings.configure`, Super Admin only;
+audited):
+
+| Setting | Default | Used for |
+|---|---|---|
+| `gstRatePercent` | 5 | GST on fares (cab services without input tax credit; confirm with your CA) |
+| `nightStart`, `nightEnd` | 22:00, 06:00 (IST) | night charge window |
+
+A pricing rule can override them (`gstRatePercent`, `nightStart`, `nightEnd`); `null` on a rule means
+"use the platform setting".
 
 ## Tests
 

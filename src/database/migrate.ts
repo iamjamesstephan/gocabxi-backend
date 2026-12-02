@@ -6,6 +6,7 @@ import type { PgAsyncDatabase } from 'drizzle-orm/pg-core';
 import { seedServiceTypes } from '../master-data/seed-service-types.js';
 import { seedPermissions } from '../permissions/seed-permissions.js';
 import { seedSystemRoles } from '../roles/system-roles.js';
+import { seedPlatformSettings } from '../settings/settings.service.js';
 
 /** ./drizzle at the project root, from both src/database and dist/database. */
 export const MIGRATIONS_FOLDER = join(
@@ -37,5 +38,6 @@ export async function seedReferenceData(
 ): Promise<{ created: number }> {
   await seedSystemRoles(db);
   await seedServiceTypes(db);
+  await seedPlatformSettings(db);
   return seedPermissions(db);
 }

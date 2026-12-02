@@ -462,9 +462,9 @@ export const pricingRules = pgTable(
       .default(0),
 
     nightChargePaise: integer('night_charge_paise').notNull().default(0),
-    /** Night window in local time (IST); may cross midnight. */
-    nightStart: time('night_start').notNull().default('22:00'),
-    nightEnd: time('night_end').notNull().default('06:00'),
+    /** Night window in local time (IST); may cross midnight. Null = platform setting. */
+    nightStart: time('night_start'),
+    nightEnd: time('night_end'),
 
     /** Shown in the quote; charged after the trip. */
     waitingFreeMinutes: integer('waiting_free_minutes').notNull().default(0),
@@ -480,8 +480,8 @@ export const pricingRules = pgTable(
     permitPaise: integer('permit_paise').notNull().default(0),
 
     minimumFarePaise: integer('minimum_fare_paise').notNull().default(0),
-    /** GST in basis points: 500 = 5%. */
-    taxRateBp: integer('tax_rate_bp').notNull().default(500),
+    /** GST in basis points (500 = 5%). Null = the platform GST setting. */
+    taxRateBp: integer('tax_rate_bp'),
 
     effectiveFrom: timestamp('effective_from', { withTimezone: true })
       .notNull()
@@ -511,7 +511,7 @@ export const pricingRules = pgTable(
     ),
     check(
       'pricing_rules_tax_rate_range',
-      sql`${t.taxRateBp} between 0 and 10000`,
+      sql`${t.taxRateBp} is null or ${t.taxRateBp} between 0 and 10000`,
     ),
     check(
       'pricing_rules_destination_needs_city',
@@ -530,3 +530,18 @@ export const pricingRules = pgTable(
 
 export type PricingRule = typeof pricingRules.$inferSelect;
 export type NewPricingRule = typeof pricingRules.$inferInsert;
+
+/**
+ * Platform-wide settings Super Admin can change (e.g. the default GST rate and
+ * night window). Keys and their validation live in src/settings/.
+ */
+export const platformSettings = pgTable('platform_settings', {
+  key: varchar('key', { length: 100 }).primaryKey(),
+  value: jsonb('value').notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+  updatedBy: uuid('updated_by').references(() => users.id, {
+    onDelete: 'set null',
+  }),
+});

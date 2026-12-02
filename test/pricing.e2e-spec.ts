@@ -24,6 +24,7 @@ describe('Pricing (e2e)', () => {
   let admin: string;
   let ops: string;
   let finance: string;
+  let superAdmin: string;
   let sedan: string;
   let chennai: string;
   let bengaluru: string;
@@ -71,6 +72,7 @@ describe('Pricing (e2e)', () => {
     admin = await staffToken('+919000000301', 'admin');
     ops = await staffToken('+919000000302', 'operations_executive');
     finance = await staffToken('+919000000303', 'finance');
+    superAdmin = await staffToken('+919000000304', 'super_admin');
     [{ id: sedan }] = await db
       .insert(vehicleCategories)
       .values({ name: 'Sedan', seatingCapacity: 4 })
@@ -99,10 +101,10 @@ describe('Pricing (e2e)', () => {
         serviceType: 'one_way',
         vehicleCategoryId: sedan,
         method: 'per_km',
-        baseFarePaise: 30_000,
-        perKmPaise: 1_200,
+        baseFare: 300,
+        perKmRate: 12,
         driverAllowanceMode: 'charged',
-        driverAllowancePaise: 15_000,
+        driverAllowance: 150,
       })
       .expect(201);
 
@@ -110,9 +112,9 @@ describe('Pricing (e2e)', () => {
     // 300 + 100 × 12 + 150 = ₹1650, GST 5% ₹82.50
     expect(res.body.rule.name).toBe('Sedan one way (default)');
     expect(res.body.fare).toMatchObject({
-      subtotalPaise: 165_000,
-      taxPaise: 8_250,
-      totalPaise: 173_250,
+      subtotal: 1650,
+      tax: 82.5,
+      total: 1732.5,
     });
   });
 
@@ -124,7 +126,7 @@ describe('Pricing (e2e)', () => {
         vehicleCategoryId: sedan,
         cityId: chennai,
         method: 'per_km',
-        perKmPaise: 1_100,
+        perKmRate: 11,
       })
       .expect(201);
     await as(admin)
@@ -135,9 +137,9 @@ describe('Pricing (e2e)', () => {
         cityId: chennai,
         destinationCityId: bengaluru,
         method: 'fixed',
-        baseFarePaise: 450_000,
+        baseFare: 4500,
         tollPolicy: 'included',
-        tollPaise: 60_000,
+        toll: 600,
       })
       .expect(201);
 
@@ -155,7 +157,7 @@ describe('Pricing (e2e)', () => {
       'toll',
       'tax',
     ]);
-    expect(route.body.fare.totalPaise).toBe(Math.round(510_000 * 1.05));
+    expect(route.body.fare.total).toBe(5355); // (4500 + 600) × 1.05
 
     // Another city falls back to the default.
     const other = await preview({ cityId: bengaluru }).expect(200);
@@ -170,7 +172,7 @@ describe('Pricing (e2e)', () => {
         vehicleCategoryId: sedan,
         cityId: chennai,
         method: 'per_km',
-        perKmPaise: 1_300,
+        perKmRate: 13,
         effectiveFrom: '2027-02-01T00:00:00+05:30',
       })
       .expect(201);
@@ -193,7 +195,7 @@ describe('Pricing (e2e)', () => {
 
     await as(admin)
       .patch(`/api/v1/admin/pricing-rules/${route.id}`, {
-        baseFarePaise: 470_000,
+        baseFare: 4700,
       })
       .expect(200);
     const [entry] = await db
@@ -206,8 +208,8 @@ describe('Pricing (e2e)', () => {
         ),
       );
     expect(entry).toMatchObject({
-      previousValue: { baseFarePaise: 450_000 },
-      newValue: { baseFarePaise: 470_000 },
+      previousValue: { baseFare: 4500 },
+      newValue: { baseFare: 4700 },
     });
 
     await as(admin)
@@ -244,7 +246,7 @@ describe('Pricing (e2e)', () => {
       .post('/api/v1/admin/pricing-rules', {
         ...base,
         method: 'fixed',
-        baseFarePaise: -1,
+        baseFare: -1,
       })
       .expect(400);
     await as(admin)
@@ -282,5 +284,138 @@ describe('Pricing (e2e)', () => {
       })
       .expect(403);
     await as(finance).get('/api/v1/admin/pricing-rules').expect(403);
+  });
+  it('accepts rupees with up to 2 decimals and returns rupees', async () => {
+    const res = await as(admin)
+      .post('/api/v1/admin/pricing-rules', {
+        name: 'Rupee check',
+        serviceType: 'airport',
+        vehicleCategoryId: sedan,
+        method: 'fixed',
+        baseFare: 1299.5,
+        extraKmRate: 18.25,
+      })
+      .expect(201);
+    expect(res.body).toMatchObject({
+      baseFare: 1299.5,
+      extraKmRate: 18.25,
+      gstRatePercent: null,
+      nightStart: null,
+    });
+    await as(admin)
+      .post('/api/v1/admin/pricing-rules', {
+        name: 'Too precise',
+        serviceType: 'airport',
+        vehicleCategoryId: sedan,
+        method: 'fixed',
+        baseFare: 12.345,
+      })
+      .expect(400);
+  });
+
+  describe('platform settings', () => {
+    it('start at 5% GST and a 22:00-06:00 night window', async () => {
+      const res = await as(admin).get('/api/v1/admin/settings').expect(200);
+      expect(res.body).toEqual({
+        gstRatePercent: 5,
+        nightStart: '22:00',
+        nightEnd: '06:00',
+      });
+    });
+
+    it('can be changed by Super Admin only, and the change is audited', async () => {
+      await as(admin)
+        .patch('/api/v1/admin/settings', { gstRatePercent: 18 })
+        .expect(403);
+      await as(finance).get('/api/v1/admin/settings').expect(403);
+
+      const res = await as(superAdmin)
+        .patch('/api/v1/admin/settings', { gstRatePercent: 18 })
+        .expect(200);
+      expect(res.body.gstRatePercent).toBe(18);
+
+      const [entry] = await db
+        .select()
+        .from(auditLogs)
+        .where(eq(auditLogs.action, 'settings.configure'));
+      expect(entry).toMatchObject({
+        previousValue: { 'pricing.gst_rate_bp': 500 },
+        newValue: { 'pricing.gst_rate_bp': 1800 },
+      });
+    });
+
+    it('apply to rules without their own GST, not to rules that set one', async () => {
+      // The all-cities default rule has no GST of its own: 18% now.
+      const def = await preview({ cityId: bengaluru }).expect(200);
+      expect(def.body.fare).toMatchObject({
+        subtotal: 1650,
+        gstRatePercent: 18,
+        tax: 297,
+        total: 1947,
+      });
+
+      const list = await as(admin)
+        .get('/api/v1/admin/pricing-rules')
+        .expect(200);
+      const rule = list.body.find(
+        (r: any) => r.name === 'Sedan one way (default)',
+      );
+      await as(admin)
+        .patch(`/api/v1/admin/pricing-rules/${rule.id}`, { gstRatePercent: 5 })
+        .expect(200);
+      const own = await preview({ cityId: bengaluru }).expect(200);
+      expect(own.body.fare).toMatchObject({ gstRatePercent: 5, total: 1732.5 });
+
+      // null hands the rule back to the platform setting.
+      await as(admin)
+        .patch(`/api/v1/admin/pricing-rules/${rule.id}`, {
+          gstRatePercent: null,
+        })
+        .expect(200);
+      const back = await preview({ cityId: bengaluru }).expect(200);
+      expect(back.body.fare.gstRatePercent).toBe(18);
+    });
+
+    it('move the night window for night charges', async () => {
+      const list = await as(admin)
+        .get('/api/v1/admin/pricing-rules')
+        .expect(200);
+      const rule = list.body.find(
+        (r: any) => r.name === 'Sedan one way (default)',
+      );
+      await as(admin)
+        .patch(`/api/v1/admin/pricing-rules/${rule.id}`, { nightCharge: 250 })
+        .expect(200);
+      const at2130 = {
+        cityId: bengaluru,
+        pickupAt: '2027-01-15T21:30:00+05:30',
+      };
+
+      const before = await preview(at2130).expect(200);
+      expect(before.body.fare.details.nightChargeApplied).toBe(false);
+
+      await as(superAdmin)
+        .patch('/api/v1/admin/settings', {
+          nightStart: '21:00',
+          nightEnd: '05:00',
+        })
+        .expect(200);
+      const after = await preview(at2130).expect(200);
+      expect(after.body.fare.details.nightChargeApplied).toBe(true);
+      expect(after.body.fare.lines).toContainEqual({
+        code: 'night_charge',
+        label: 'Night Charge',
+        amount: 250,
+      });
+    });
+
+    it('rejects invalid values', async () => {
+      await as(superAdmin)
+        .patch('/api/v1/admin/settings', { gstRatePercent: 150 })
+        .expect(400);
+      await as(superAdmin)
+        .patch('/api/v1/admin/settings', { nightStart: '9pm' })
+        .expect(400);
+    });
   });
 });
