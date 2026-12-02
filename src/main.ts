@@ -45,6 +45,20 @@ async function bootstrap() {
     .addBearerAuth()
     .build();
   const document = SwaggerModule.createDocument(app, swaggerConfig);
+  // The docs page embeds the API description in swagger-ui-init.js, which
+  // Cloudflare would otherwise cache (it caches .js files) and keep serving
+  // the previous version after a deploy.
+  app.use(
+    ['/api/docs', '/api/docs-json'],
+    (
+      _req: unknown,
+      res: { setHeader(n: string, v: string): void },
+      next: () => void,
+    ) => {
+      res.setHeader('Cache-Control', 'no-store');
+      next();
+    },
+  );
   SwaggerModule.setup('api/docs', app, document);
 
   const port = config.get<number>('PORT', 3000);
