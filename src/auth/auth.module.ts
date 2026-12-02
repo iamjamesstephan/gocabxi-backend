@@ -7,6 +7,8 @@ import { AuthController } from './auth.controller.js';
 import { CredentialsService } from './credentials.service.js';
 import { JwtAuth } from './jwt-auth.provider.js';
 import { LoginThrottleService } from './login-throttle.service.js';
+import { OtpController } from './otp.controller.js';
+import { OtpService } from './otp.service.js';
 import { RefreshTokenStoreProvider } from './refresh-token.store.js';
 import { RefreshTokenAuditor } from './refresh-token.auditor.js';
 
@@ -28,12 +30,13 @@ import { RefreshTokenAuditor } from './refresh-token.auditor.js';
       }),
     }),
   ],
-  controllers: [AuthController],
+  controllers: [AuthController, OtpController],
   providers: [
     AuthUsersService,
     CredentialsService,
     JwtAuth,
     LoginThrottleService,
+    OtpService,
     RefreshTokenStoreProvider,
     RefreshTokenAuditor,
   ],

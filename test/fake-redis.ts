@@ -16,7 +16,14 @@ export class FakeRedis {
   async get(key: string) {
     return this.alive(key) ? String(this.values.get(key)) : null;
   }
-  async set(key: string, value: string, mode?: 'EX', seconds?: number) {
+  async set(
+    key: string,
+    value: string,
+    mode?: 'EX',
+    seconds?: number,
+    flag?: 'NX',
+  ) {
+    if (flag === 'NX' && this.alive(key)) return null;
     this.values.set(key, value);
     if (mode === 'EX' && seconds) this.expire(key, seconds);
     else this.expiries.delete(key);
@@ -36,9 +43,13 @@ export class FakeRedis {
     const at = this.expiries.get(key);
     return at === undefined ? -1 : Math.ceil((at - Date.now()) / 1000);
   }
-  async del(key: string) {
-    this.expiries.delete(key);
-    return this.values.delete(key) ? 1 : 0;
+  async del(...keys: string[]) {
+    let removed = 0;
+    for (const key of keys) {
+      if (this.alive(key) && this.values.delete(key)) removed++;
+      this.expiries.delete(key);
+    }
+    return removed;
   }
   async ping() {
     return 'PONG';

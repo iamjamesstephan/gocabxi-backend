@@ -101,6 +101,20 @@ Every route needs `Authorization: Bearer <access token>` unless marked `@Public(
 - `JWT_SECRET` (32+ bytes) signs access tokens. If it is missing, the app logs an error and uses a
   temporary key, so every sign-in ends at restart.
 
+### OTP sign-in (customers, drivers, vendor users)
+
+| Endpoint | |
+|---|---|
+| `POST /api/v1/auth/otp/request` | `{ mobile }` (with country code): sends a 6-digit code by SMS |
+| `POST /api/v1/auth/otp/verify` | `{ mobile, code, fullName? }`: signs in; an unknown number becomes a new customer (`isNewUser: true`) |
+
+- Codes are hashed in Redis, valid 5 minutes, single use, discarded after 5 wrong guesses.
+- 30 s between sends, at most 5 per number and 20 per IP per hour (`429` with `Retry-After`).
+- Platform staff must use password sign-in: no code is sent to their numbers, with the same response.
+- SMS goes through SMS Gateway Hub with the DLT template; configure `SMS_API_KEY`, `SMS_SENDER_ID`,
+  `SMS_ENTITY_ID`, `SMS_OTP_TEMPLATE_ID`. Without them the request answers `503` (codes are never
+  logged in production). `SMS_PROVIDER=log` prints codes to the log for local development.
+
 ### Permission checks
 
 Every route must declare who may call it, or it answers 403 (deny by default):

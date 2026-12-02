@@ -9,12 +9,26 @@ import { AppModule } from '../src/app.module.js';
 import { seedReferenceData } from '../src/database/migrate.js';
 import { REDIS } from '../src/redis/redis.module.js';
 import { setupApp } from '../src/setup-app.js';
+import { SmsService } from '../src/sms/sms.service.js';
 import { FakeRedis } from './fake-redis.js';
 import { createTestDb } from './pg-test-db.js';
 
 export const fastHasher = new PasswordHasher({ logN: 10 });
 
-export async function createTestApp(): Promise<{
+/** Records OTPs instead of sending them. */
+export class FakeSms {
+  sent: { mobile: string; code: string }[] = [];
+  fail = false;
+  async sendOtp(mobile: string, code: string) {
+    if (this.fail) throw new Error('gateway down');
+    this.sent.push({ mobile, code });
+  }
+  lastCodeFor(mobile: string) {
+    return this.sent.filter((s) => s.mobile === mobile).at(-1)?.code;
+  }
+}
+
+export async function createTestApp(sms: FakeSms = new FakeSms()): Promise<{
   app: INestApplication<App>;
   db: PgliteDatabase;
   close: () => Promise<void>;
@@ -29,6 +43,8 @@ export async function createTestApp(): Promise<{
     .useValue(new FakeRedis())
     .overrideProvider(PasswordHasher)
     .useValue(fastHasher)
+    .overrideProvider(SmsService)
+    .useValue(sms)
     .compile();
 
   const app = moduleRef.createNestApplication<INestApplication<App>>();

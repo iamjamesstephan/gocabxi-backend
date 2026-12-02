@@ -8,6 +8,7 @@ import { HealthController } from './health/health.controller.js';
 import { PermissionsModule } from './permissions/permissions.module.js';
 import { RedisModule } from './redis/redis.module.js';
 import { RolesModule } from './roles/roles.module.js';
+import { SmsModule } from './sms/sms.module.js';
 
 @Module({
   imports: [
@@ -15,6 +16,7 @@ import { RolesModule } from './roles/roles.module.js';
     DatabaseModule,
     RedisModule,
     AuditModule,
+    SmsModule,
     AuthModule, // before AccessModule: authentication sets the user first
     AccessModule,
     RolesModule,
