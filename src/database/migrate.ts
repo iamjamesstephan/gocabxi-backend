@@ -3,6 +3,7 @@ import { Logger } from '@nestjs/common';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import type { PgAsyncDatabase } from 'drizzle-orm/pg-core';
+import { seedServiceTypes } from '../master-data/seed-service-types.js';
 import { seedPermissions } from '../permissions/seed-permissions.js';
 import { seedSystemRoles } from '../roles/system-roles.js';
 
@@ -30,10 +31,11 @@ export async function migrateAndSeed(db: NodePgDatabase): Promise<void> {
   );
 }
 
-/** System roles, then the permission catalog and default grants. Idempotent. */
+/** System roles, service types, then the permission catalog and default grants. Idempotent. */
 export async function seedReferenceData(
   db: PgAsyncDatabase<any, any>,
 ): Promise<{ created: number }> {
   await seedSystemRoles(db);
+  await seedServiceTypes(db);
   return seedPermissions(db);
 }

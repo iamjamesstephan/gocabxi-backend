@@ -156,6 +156,13 @@ export const PERMISSION_MODULES = {
       assign: 'Assign roles to users',
     },
   },
+  master_data: {
+    label: 'master data (service types, vehicle categories, cities)',
+    actions: ['view', 'create', 'edit'],
+    descriptions: {
+      edit: 'Edit master data, including activating and deactivating entries',
+    },
+  },
   settings: {
     label: 'system settings',
     actions: ['view', 'configure'],

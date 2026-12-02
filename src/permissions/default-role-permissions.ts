@@ -44,6 +44,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<
       'notifications',
       'reports',
       'cms',
+      'master_data',
     ),
     'users.view',
     'roles.view',
@@ -51,6 +52,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<
   ],
   operations_executive: [
     'dashboard.view',
+    'master_data.view',
     'customers.view',
     'customers.create',
     'customers.edit',
@@ -75,6 +77,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<
   ],
   customer_support: [
     'dashboard.view',
+    'master_data.view',
     'customers.view',
     'customers.edit',
     'bookings.view',
@@ -88,6 +91,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<
   ],
   finance: [
     'dashboard.view',
+    'master_data.view',
     'customers.view',
     'bookings.view',
     'vendors.view',

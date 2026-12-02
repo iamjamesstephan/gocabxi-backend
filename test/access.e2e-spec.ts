@@ -11,6 +11,7 @@ import {
   userRoles,
   users,
 } from '../src/database/schema.js';
+import { PERMISSIONS } from '../src/permissions/permission-catalog.js';
 import { createTestApp, fastHasher } from './test-app.js';
 
 const PASSWORD = 'correct-horse-battery';
@@ -77,7 +78,7 @@ describe('Permission checks (e2e)', () => {
       .get('/api/v1/permissions')
       .set('Authorization', `Bearer ${token}`)
       .expect(200);
-    expect(perms.body).toHaveLength(91);
+    expect(perms.body).toHaveLength(PERMISSIONS.length);
   });
 
   it('allows a role with roles.view (Admin)', async () => {

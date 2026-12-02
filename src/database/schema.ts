@@ -4,7 +4,10 @@ import { sql } from 'drizzle-orm';
 import {
   type AnyPgColumn,
   boolean,
+  check,
+  doublePrecision,
   index,
+  integer,
   jsonb,
   pgEnum,
   pgTable,
@@ -275,4 +278,110 @@ export const revokedRefreshTokenFamilies = pgTable(
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
   },
   (t) => [index('revoked_families_expires_idx').on(t.expiresAt)],
+);
+
+// ---------------------------------------------------------------------------
+// Master data (SRS §24; Super Admin UI §11-13)
+// ---------------------------------------------------------------------------
+
+/**
+ * The services the platform sells. Seeded by the app (each type has its own
+ * booking and pricing logic); admins edit names, rules and availability.
+ */
+export const serviceTypes = pgTable('service_types', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  /** `one_way`, `round_trip`, `airport`, `local_rental`. Code refers to keys. */
+  key: varchar('key', { length: 50 }).notNull().unique(),
+  name: varchar('name', { length: 100 }).notNull(),
+  description: text('description'),
+  /** How far ahead of pickup a booking must be made, in minutes. */
+  minLeadMinutes: integer('min_lead_minutes').notNull().default(0),
+  isActive: boolean('is_active').notNull().default(true),
+  sortOrder: integer('sort_order').notNull().default(0),
+  ...timestamps,
+});
+
+export type ServiceType = typeof serviceTypes.$inferSelect;
+
+/** Sedan, SUV, Crysta, Traveller… Fares live in pricing rules, not here. */
+export const vehicleCategories = pgTable(
+  'vehicle_categories',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    name: varchar('name', { length: 100 }).notNull(),
+    /** Example models shown to customers, e.g. "Swift Dzire, Toyota Etios". */
+    examples: text('examples'),
+    seatingCapacity: integer('seating_capacity').notNull(),
+    luggageCapacity: integer('luggage_capacity').notNull().default(0),
+    hasAc: boolean('has_ac').notNull().default(true),
+    /** e.g. `{petrol,diesel,cng,electric}`. */
+    fuelTypes: text('fuel_types')
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    imageUrl: text('image_url'),
+    isActive: boolean('is_active').notNull().default(true),
+    sortOrder: integer('sort_order').notNull().default(0),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex('vehicle_categories_name_unique').on(sql`lower(${t.name})`),
+    check('vehicle_categories_seating_positive', sql`${t.seatingCapacity} > 0`),
+    check(
+      'vehicle_categories_luggage_non_negative',
+      sql`${t.luggageCapacity} >= 0`,
+    ),
+  ],
+);
+
+export type VehicleCategory = typeof vehicleCategories.$inferSelect;
+
+/** Cities the platform operates in. */
+export const cities = pgTable(
+  'cities',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    name: varchar('name', { length: 100 }).notNull(),
+    state: varchar('state', { length: 100 }).notNull(),
+    /** ISO 3166-1 alpha-2. */
+    countryCode: varchar('country_code', { length: 2 }).notNull().default('IN'),
+    latitude: doublePrecision('latitude'),
+    longitude: doublePrecision('longitude'),
+    isActive: boolean('is_active').notNull().default(true),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex('cities_name_state_unique').on(
+      sql`lower(${t.name})`,
+      sql`lower(${t.state})`,
+      t.countryCode,
+    ),
+    check(
+      'cities_latitude_range',
+      sql`${t.latitude} is null or ${t.latitude} between -90 and 90`,
+    ),
+    check(
+      'cities_longitude_range',
+      sql`${t.longitude} is null or ${t.longitude} between -180 and 180`,
+    ),
+  ],
+);
+
+export type City = typeof cities.$inferSelect;
+
+/** Which service types each city offers (e.g. airport transfers in Chennai). */
+export const cityServiceTypes = pgTable(
+  'city_service_types',
+  {
+    cityId: uuid('city_id')
+      .notNull()
+      .references(() => cities.id, { onDelete: 'cascade' }),
+    serviceTypeId: uuid('service_type_id')
+      .notNull()
+      .references(() => serviceTypes.id, { onDelete: 'restrict' }),
+  },
+  (t) => [
+    primaryKey({ columns: [t.cityId, t.serviceTypeId] }),
+    index('city_service_types_service_idx').on(t.serviceTypeId),
+  ],
 );

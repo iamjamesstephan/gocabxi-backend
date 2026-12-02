@@ -132,6 +132,22 @@ Every route must declare who may call it, or it answers 403 (deny by default):
 - Data scope: `vendorScope(user)` returns `'all'` for platform staff, otherwise the vendor ids the
   user's vendor roles are tied to. Vendor queries must filter by it (SRS BR-004).
 
+### Master data
+
+| Table | Contents |
+|---|---|
+| `service_types` | seeded: `one_way`, `round_trip`, `airport`, `local_rental` (name, description, minimum lead time, active, order). Edit only |
+| `vehicle_categories` | Sedan, SUV, … (examples, seats, luggage, AC, fuel types, image URL, active, order). Names unique, any case |
+| `cities` + `city_service_types` | name, state, country, coordinates, active; which service types each city offers |
+
+Public (active entries only, for the booking form): `GET /api/v1/service-types`, `/vehicle-categories`,
+`/cities?serviceType=airport`.
+
+Admin (`/api/v1/admin/...`): list and view need `master_data.view` (Admin, Operations, Support, Finance);
+`POST` needs `master_data.create` and `PATCH` (including `isActive`) needs `master_data.edit` (Admin).
+Every change is audited with the previous and new values. Fares are not stored here: they belong to
+the pricing rules.
+
 ## Tests
 
 ```bash
