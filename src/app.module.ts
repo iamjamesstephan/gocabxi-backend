@@ -8,6 +8,7 @@ import { HealthController } from './health/health.controller.js';
 import { MasterDataModule } from './master-data/master-data.module.js';
 import { PermissionsModule } from './permissions/permissions.module.js';
 import { PricingModule } from './pricing/pricing.module.js';
+import { QuotesModule } from './quotes/quotes.module.js';
 import { RedisModule } from './redis/redis.module.js';
 import { RolesModule } from './roles/roles.module.js';
 import { SettingsModule } from './settings/settings.module.js';
@@ -27,6 +28,7 @@ import { SmsModule } from './sms/sms.module.js';
     PermissionsModule,
     MasterDataModule,
     PricingModule,
+    QuotesModule,
   ],
   controllers: [HealthController],
 })

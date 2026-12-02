@@ -28,7 +28,13 @@ export class FakeSms {
   }
 }
 
-export async function createTestApp(sms: FakeSms = new FakeSms()): Promise<{
+/** Extra providers to replace, e.g. `[[DistanceService, fake]]`. */
+export type Overrides = [token: unknown, value: unknown][];
+
+export async function createTestApp(
+  sms: FakeSms = new FakeSms(),
+  overrides: Overrides = [],
+): Promise<{
   app: INestApplication<App>;
   db: PgliteDatabase;
   close: () => Promise<void>;
@@ -36,7 +42,7 @@ export async function createTestApp(sms: FakeSms = new FakeSms()): Promise<{
   const { db, close: closeDb } = await createTestDb();
   await seedReferenceData(db);
 
-  const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+  let builder = Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(getDrizzleToken())
     .useValue(db)
     .overrideProvider(REDIS)
@@ -44,8 +50,11 @@ export async function createTestApp(sms: FakeSms = new FakeSms()): Promise<{
     .overrideProvider(PasswordHasher)
     .useValue(fastHasher)
     .overrideProvider(SmsService)
-    .useValue(sms)
-    .compile();
+    .useValue(sms);
+  for (const [token, value] of overrides) {
+    builder = builder.overrideProvider(token as any).useValue(value);
+  }
+  const moduleRef = await builder.compile();
 
   const app = moduleRef.createNestApplication<INestApplication<App>>();
   setupApp(app);

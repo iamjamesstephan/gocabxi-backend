@@ -545,3 +545,52 @@ export const platformSettings = pgTable('platform_settings', {
     onDelete: 'set null',
   }),
 });
+
+// ---------------------------------------------------------------------------
+// Quotes (SRS §8 CUS-WEB-005, BKG-002)
+// ---------------------------------------------------------------------------
+
+/**
+ * A priced trip request. Each option is one vehicle category with the rule
+ * that priced it and the fare in paise. A booking is made from a quote that
+ * has not expired, so the fare shown is the fare charged.
+ */
+export const quotes = pgTable(
+  'quotes',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    serviceTypeId: uuid('service_type_id')
+      .notNull()
+      .references(() => serviceTypes.id, { onDelete: 'restrict' }),
+    pickupCityId: uuid('pickup_city_id')
+      .notNull()
+      .references(() => cities.id, { onDelete: 'restrict' }),
+    dropCityId: uuid('drop_city_id').references(() => cities.id, {
+      onDelete: 'restrict',
+    }),
+    /** `{ address, latitude, longitude }` as entered. */
+    pickup: jsonb('pickup').notNull(),
+    drop: jsonb('drop'),
+    pickupAt: timestamp('pickup_at', { withTimezone: true }).notNull(),
+    returnAt: timestamp('return_at', { withTimezone: true }),
+    hours: integer('hours'),
+    passengers: integer('passengers').notNull().default(1),
+    /** Total km priced (both ways for a round trip). */
+    distanceKm: doublePrecision('distance_km').notNull(),
+    /** `google` (driving distance) or `estimate` (straight line × road factor). */
+    distanceSource: varchar('distance_source', { length: 20 }).notNull(),
+    /** `[{ vehicleCategoryId, pricingRuleId, fare }]`, fare amounts in paise. */
+    options: jsonb('options').notNull(),
+    customerUserId: uuid('customer_user_id').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    ipAddress: varchar('ip_address', { length: 45 }),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [index('quotes_created_at_idx').on(t.createdAt)],
+);
+
+export type Quote = typeof quotes.$inferSelect;

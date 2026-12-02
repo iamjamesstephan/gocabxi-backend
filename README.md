@@ -187,6 +187,31 @@ audited):
 A pricing rule can override them (`gstRatePercent`, `nightStart`, `nightEnd`); `null` on a rule means
 "use the platform setting".
 
+### Quotes
+
+`POST /api/v1/quotes` (public, 30 per IP per minute) prices a trip for every vehicle category:
+
+```json
+{
+  "serviceType": "one_way",
+  "pickup": { "address": "Chennai Airport", "latitude": 12.9941, "longitude": 80.1709, "cityId": "<city id>" },
+  "drop":   { "address": "MG Road, Bengaluru", "latitude": 12.9757, "longitude": 77.6061 },
+  "pickupAt": "2026-12-24T07:00:00+05:30",
+  "passengers": 3
+}
+```
+
+- Round trip: add `returnAt`; days are IST calendar days (both ends), distance is doubled.
+  Local rental: `hours` instead of `drop`.
+- Checks: service active; pickup city active and offering the service; pickup at least the service's
+  minimum lead time ahead and at most 90 days; round trips at most 30 days.
+- Options: active vehicle categories seating the passengers that have a pricing rule, cheapest first,
+  each with the full fare breakdown (rupees).
+- Distance is computed by the server: Google Distance Matrix when `GOOGLE_MAPS_API_KEY` is set,
+  otherwise straight line × 1.3 (`distanceSource: "estimate"`). A distance sent by the app is ignored.
+- Quotes are saved and hold for 15 minutes (`expiresAt`); `GET /api/v1/quotes/{id}` reads one back.
+  The booking step will take a quote id and vehicle, so the fare shown is the fare charged.
+
 ## Tests
 
 ```bash
