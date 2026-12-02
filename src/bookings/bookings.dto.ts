@@ -1,0 +1,79 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import {
+  IsEmail,
+  IsIn,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  IsUUID,
+  MaxLength,
+} from 'class-validator';
+import { TRANSITIONS } from './booking-status.js';
+
+export const BOOKING_STATUSES = Object.keys(TRANSITIONS);
+
+export class CreateBookingDto {
+  @ApiProperty({
+    format: 'uuid',
+    description: 'From POST /quotes, within 15 minutes',
+  })
+  @IsUUID()
+  quoteId!: string;
+
+  @ApiProperty({
+    format: 'uuid',
+    description: 'One of the vehicles in the quote',
+  })
+  @IsUUID()
+  vehicleCategoryId!: string;
+
+  @ApiPropertyOptional({ description: "Default: the signed-in user's name" })
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(150)
+  passengerName?: string;
+
+  @ApiPropertyOptional({
+    example: '+919876543210',
+    description: "Default: the signed-in user's mobile",
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(20)
+  passengerMobile?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsEmail()
+  @MaxLength(255)
+  passengerEmail?: string;
+
+  @ApiPropertyOptional({ example: 'Flight AI 540, lands 06:40' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(1000)
+  specialNotes?: string;
+}
+
+export class CancelBookingDto {
+  @ApiPropertyOptional({ example: 'Plans changed' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  reason?: string;
+}
+
+export class ChangeBookingStatusDto {
+  @ApiProperty({ enum: BOOKING_STATUSES })
+  @IsIn(BOOKING_STATUSES)
+  status!: string;
+
+  @ApiPropertyOptional({
+    description: 'Required when cancelling or moving a booking backwards',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  reason?: string;
+}

@@ -212,6 +212,32 @@ A pricing rule can override them (`gstRatePercent`, `nightStart`, `nightEnd`); `
 - Quotes are saved and hold for 15 minutes (`expiresAt`); `GET /api/v1/quotes/{id}` reads one back.
   The booking step will take a quote id and vehicle, so the fare shown is the fare charged.
 
+### Bookings
+
+Customer (signed in; every query is limited to their own bookings):
+
+| Endpoint | |
+|---|---|
+| `POST /api/v1/bookings` | `{ quoteId, vehicleCategoryId, passengerName?, passengerMobile?, passengerEmail?, specialNotes? }`. Optional `Idempotency-Key` header: a retry with the same key returns the same booking (200) |
+| `GET /api/v1/bookings?filter=upcoming\|completed\|cancelled` | own bookings |
+| `GET /api/v1/bookings/{reference}` | one of their bookings (someone else's is 404) |
+| `POST /api/v1/bookings/{reference}/cancel` | `{ reason? }`, before the trip starts |
+
+- Reference like `GCX-7KQ4M2` (no 0/O/1/I), immutable.
+- The fare is copied from the quote option (`fareSnapshot`, paise) and never recalculated, even if
+  prices change later. The quote must not have expired; a quote is booked at most once (409).
+- Passenger defaults to the signed-in user's name and mobile.
+- Status starts at `pending_payment` and moves only along the SRS lifecycle (`src/bookings/booking-status.ts`):
+  `pending_payment → payment_confirmed → confirmed → vendor_offered → vendor_accepted →
+  driver_assigned → driver_reached → trip_started → trip_completed → invoice_generated → settled`,
+  plus `cancelled` before the trip starts and the recovery paths back to `confirmed` / `vendor_accepted`.
+- Every change is recorded in `booking_status_history` (who, when, reason).
+
+Staff: `GET /api/v1/admin/bookings?reference=&mobile=&status=&from=&to=` and
+`GET /api/v1/admin/bookings/{reference}` (with history) need `bookings.view`;
+`POST /api/v1/admin/bookings/{reference}/status` `{ status, reason? }` needs `bookings.edit`, requires a
+reason to cancel or move back, and is audited.
+
 ## Tests
 
 ```bash

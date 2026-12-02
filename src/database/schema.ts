@@ -594,3 +594,114 @@ export const quotes = pgTable(
 );
 
 export type Quote = typeof quotes.$inferSelect;
+
+// ---------------------------------------------------------------------------
+// Bookings (SRS §10, BR-008, BR-018)
+// ---------------------------------------------------------------------------
+
+/** SRS §10.1 lifecycle, from the point a customer books (quotes come before). */
+export const bookingStatus = pgEnum('booking_status', [
+  'pending_payment',
+  'payment_confirmed',
+  'confirmed',
+  'vendor_offered',
+  'vendor_accepted',
+  'driver_assigned',
+  'driver_reached',
+  'trip_started',
+  'trip_completed',
+  'invoice_generated',
+  'settled',
+  'cancelled',
+]);
+
+export const bookings = pgTable(
+  'bookings',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    /** Human-readable and immutable, e.g. `GCX-7KQ4M2` (BKG-001). */
+    reference: varchar('reference', { length: 20 }).notNull().unique(),
+    customerUserId: uuid('customer_user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    /** A quote is booked at most once. */
+    quoteId: uuid('quote_id')
+      .notNull()
+      .unique()
+      .references(() => quotes.id, { onDelete: 'restrict' }),
+    serviceTypeId: uuid('service_type_id')
+      .notNull()
+      .references(() => serviceTypes.id, { onDelete: 'restrict' }),
+    vehicleCategoryId: uuid('vehicle_category_id')
+      .notNull()
+      .references(() => vehicleCategories.id, { onDelete: 'restrict' }),
+    pickupCityId: uuid('pickup_city_id')
+      .notNull()
+      .references(() => cities.id, { onDelete: 'restrict' }),
+    dropCityId: uuid('drop_city_id').references(() => cities.id, {
+      onDelete: 'restrict',
+    }),
+    /** Route snapshot (BKG-004): address and coordinates as booked. */
+    pickup: jsonb('pickup').notNull(),
+    drop: jsonb('drop'),
+    pickupAt: timestamp('pickup_at', { withTimezone: true }).notNull(),
+    returnAt: timestamp('return_at', { withTimezone: true }),
+    hours: integer('hours'),
+    passengers: integer('passengers').notNull(),
+    distanceKm: doublePrecision('distance_km').notNull(),
+    passengerName: varchar('passenger_name', { length: 150 }).notNull(),
+    passengerMobile: varchar('passenger_mobile', { length: 20 }).notNull(),
+    passengerEmail: varchar('passenger_email', { length: 255 }),
+    specialNotes: text('special_notes'),
+    /**
+     * Fare snapshot (BKG-002, PRICE-012, BR-008): the quoted breakdown in paise,
+     * the rule that priced it and the vehicle as shown. Never recalculated.
+     */
+    fareSnapshot: jsonb('fare_snapshot').notNull(),
+    totalPaise: integer('total_paise').notNull(),
+    status: bookingStatus('status').notNull().default('pending_payment'),
+    cancelledAt: timestamp('cancelled_at', { withTimezone: true }),
+    cancelReason: text('cancel_reason'),
+    /** Client-chosen key: a retried request returns the same booking. */
+    idempotencyKey: varchar('idempotency_key', { length: 100 }),
+    ...timestamps,
+  },
+  (t) => [
+    index('bookings_customer_idx').on(t.customerUserId, t.pickupAt),
+    index('bookings_status_idx').on(t.status, t.pickupAt),
+    index('bookings_pickup_at_idx').on(t.pickupAt),
+    uniqueIndex('bookings_customer_idempotency_unique')
+      .on(t.customerUserId, t.idempotencyKey)
+      .where(sql`${t.idempotencyKey} is not null`),
+    check('bookings_total_non_negative', sql`${t.totalPaise} >= 0`),
+  ],
+);
+
+export type Booking = typeof bookings.$inferSelect;
+
+/** Every status change, timestamped and attributed (BKG-011). Append-only by convention. */
+export const bookingStatusHistory = pgTable(
+  'booking_status_history',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    bookingId: uuid('booking_id')
+      .notNull()
+      .references(() => bookings.id, { onDelete: 'cascade' }),
+    /** Null for the first entry (created). */
+    fromStatus: bookingStatus('from_status'),
+    toStatus: bookingStatus('to_status').notNull(),
+    /** Null when the system made the change. */
+    actorUserId: uuid('actor_user_id').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    /** `customer`, `staff`, `vendor`, `driver` or `system`. */
+    actorType: varchar('actor_type', { length: 20 }).notNull(),
+    reason: text('reason'),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    index('booking_status_history_booking_idx').on(t.bookingId, t.createdAt),
+  ],
+);
