@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>GoCabxi – Test checkout</title>
+<style>
+  :root { --ink:#1d2433; --muted:#5b6475; --line:#d9dee7; --bg:#f5f7fa; --card:#fff; --accent:#1f6feb; --ok:#1a7f37; --bad:#c62828; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color:var(--ink); background:var(--bg); }
+  header { padding:16px 24px; background:#101828; color:#fff; }
+  header h1 { margin:0; font-size:18px; font-weight:600; }
+  header p { margin:4px 0 0; color:#c4cbd8; font-size:13px; }
+  main { max-width:880px; margin:0 auto; padding:20px 16px 48px; display:grid; gap:16px; }
+  section { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px 18px; }
+  section h2 { margin:0 0 12px; font-size:15px; display:flex; gap:8px; align-items:center; }
+  .step { display:inline-grid; place-items:center; width:22px; height:22px; border-radius:50%; background:var(--accent); color:#fff; font-size:12px; }
+  section.done .step { background:var(--ok); }
+  .row { display:flex; flex-wrap:wrap; gap:10px; align-items:end; margin-bottom:10px; }
+  label { display:grid; gap:4px; font-size:12px; color:var(--muted); }
+  input, select { font:inherit; padding:7px 9px; border:1px solid var(--line); border-radius:6px; min-width:120px; background:#fff; }
+  input.wide { min-width:260px; }
+  button { font:inherit; padding:8px 14px; border:0; border-radius:6px; background:var(--accent); color:#fff; cursor:pointer; }
+  button.secondary { background:#e8edf5; color:var(--ink); }
+  button:disabled { opacity:.5; cursor:not-allowed; }
+  .muted { color:var(--muted); font-size:13px; }
+  .options { display:grid; gap:8px; }
+  .option { display:flex; justify-content:space-between; align-items:center; gap:12px; border:1px solid var(--line); border-radius:8px; padding:10px 12px; }
+  .option.selected { border-color:var(--accent); box-shadow:0 0 0 2px #1f6feb33; }
+  .price { font-weight:600; font-size:16px; }
+  .lines { font-size:12px; color:var(--muted); margin-top:2px; }
+  .status { display:inline-block; padding:2px 8px; border-radius:999px; background:#eef2f8; font-size:12px; font-weight:600; }
+  .status.ok { background:#dcf3e3; color:var(--ok); }
+  .status.bad { background:#fde3e3; color:var(--bad); }
+  pre { margin:0; max-height:260px; overflow:auto; background:#0f172a; color:#d6deeb; border-radius:8px; padding:10px 12px; font-size:12px; }
+  .note { background:#fff8e1; border:1px solid #f3df9b; border-radius:8px; padding:10px 12px; font-size:13px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>GoCabxi – Test checkout</h1>
+  <p>For testing the booking and Razorpay test-mode payment flow. Turn off with TEST_CHECKOUT_ENABLED when done.</p>
+</header>
+<main>
+  <div class="note">Use Razorpay <strong>test mode</strong> keys only. Pay with the test cards or test UPI IDs from Razorpay's documentation; no real money moves.</div>
+
+  <section id="s-auth">
+    <h2><span class="step">1</span> Sign in as a customer (OTP)</h2>
+    <div class="row">
+      <label>Mobile (with country code)<input id="mobile" placeholder="+91XXXXXXXXXX"></label>
+      <button id="btn-otp">Send OTP</button>
+      <label>Code<input id="otp" inputmode="numeric" maxlength="6" placeholder="6 digits"></label>
+      <label>Name (new customers)<input id="fullName" placeholder="Your name"></label>
+      <button id="btn-verify">Verify</button>
+    </div>
+    <div class="muted" id="auth-state">Not signed in.</div>
+  </section>
+
+  <section id="s-quote">
+    <h2><span class="step">2</span> Get a quote</h2>
+    <div class="row">
+      <label>Service<select id="serviceType"></select></label>
+      <label>Pickup city<select id="city"></select></label>
+      <label>Passengers<input id="passengers" type="number" min="1" max="60" value="1"></label>
+    </div>
+    <div class="row">
+      <label>Pickup address<input id="pAddr" class="wide" value="T Nagar, Chennai"></label>
+      <label>Lat<input id="pLat" value="13.0418"></label>
+      <label>Lng<input id="pLng" value="80.2341"></label>
+    </div>
+    <div class="row" id="drop-row">
+      <label>Drop address<input id="dAddr" class="wide" value="Vellore"></label>
+      <label>Lat<input id="dLat" value="12.9165"></label>
+      <label>Lng<input id="dLng" value="79.1325"></label>
+    </div>
+    <div class="row">
+      <label>Pickup time<input id="pickupAt" type="datetime-local"></label>
+      <label id="return-wrap">Return (round trip)<input id="returnAt" type="datetime-local"></label>
+      <label id="hours-wrap">Hours (local rental)<input id="hours" type="number" min="1" max="24" value="8"></label>
+      <button id="btn-quote">Get quote</button>
+    </div>
+    <div class="options" id="options"></div>
+  </section>
+
+  <section id="s-book">
+    <h2><span class="step">3</span> Book</h2>
+    <div class="row">
+      <label>Passenger name (optional)<input id="passengerName" placeholder="Defaults to your name"></label>
+      <button id="btn-book" disabled>Book selected vehicle</button>
+    </div>
+    <div class="muted" id="booking-state">Choose a vehicle from the quote.</div>
+  </section>
+
+  <section id="s-pay">
+    <h2><span class="step">4</span> Pay with Razorpay (test mode)</h2>
+    <div class="row">
+      <button id="btn-pay" disabled>Pay now</button>
+      <button id="btn-refresh" class="secondary" disabled>Refresh booking status</button>
+    </div>
+    <div class="muted" id="pay-state">Book first.</div>
+  </section>
+
+  <section>
+    <h2>Log</h2>
+    <pre id="log"></pre>
+  </section>
+</main>
+
+<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+<script>
+  'use strict';
+  const API = location.origin + '/api/v1';
+  const $ = (id) => document.getElementById(id);
+  const state = { token: sessionStorage.getItem('gcx_token'), quote: null, vehicleId: null, reference: null };
+
+  function log(label, data) {
+    const line = '[' + new Date().toLocaleTimeString() + '] ' + label + (data === undefined ? '' : '\n' + JSON.stringify(data, null, 2));
+    $('log').textContent = line + '\n\n' + $('log').textContent;
+  }
+
+  async function api(method, path, body, headers = {}) {
+    const res = await fetch(API + path, {
+      method,
+      headers: {
+        'Content-Type': 'application/json',
+        ...(state.token ? { Authorization: 'Bearer ' + state.token } : {}),
+        ...headers,
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    const data = await res.json().catch(() => ({}));
+    log(method + ' ' + path + ' → ' + res.status, data);
+    if (!res.ok) {
+      const msg = Array.isArray(data.message) ? data.message.join('; ') : (data.message || res.statusText);
+      throw new Error(msg);
+    }
+    return data;
+  }
+
+  const rupees = (n) => '₹' + Number(n).toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+  const toIso = (local) => (local ? new Date(local).toISOString() : undefined);
+  const localIn = (hours) => {
+    const d = new Date(Date.now() + hours * 3600_000);
+    d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+    return d.toISOString().slice(0, 16);
+  };
+  const markDone = (id) => $(id).classList.add('done');
+  const fail = (el, err) => { $(el).textContent = '⚠ ' + err.message; };
+
+  function showAuth(user) {
+    $('auth-state').textContent = user ? 'Signed in as ' + (user.fullName || '(no name yet)') + ' · ' + user.mobile : 'Not signed in.';
+    if (user) markDone('s-auth');
+  }
+
+  // 1. OTP sign-in
+  $('btn-otp').onclick = async () => {
+    try {
+      const r = await api('POST', '/auth/otp/request', { mobile: $('mobile').value.trim() });
+      $('auth-state').textContent = r.message;
+    } catch (e) { fail('auth-state', e); }
+  };
+  $('btn-verify').onclick = async () => {
+    try {
+      const r = await api('POST', '/auth/otp/verify', {
+        mobile: $('mobile').value.trim(),
+        code: $('otp').value.trim(),
+        fullName: $('fullName').value.trim() || undefined,
+      });
+      state.token = r.accessToken;
+      sessionStorage.setItem('gcx_token', state.token);
+      showAuth(r.user);
+    } catch (e) { fail('auth-state', e); }
+  };
+
+  // 2. Quote
+  function syncServiceFields() {
+    const s = $('serviceType').value;
+    $('drop-row').style.display = s === 'local_rental' ? 'none' : '';
+    $('return-wrap').style.display = s === 'round_trip' ? '' : 'none';
+    $('hours-wrap').style.display = s === 'local_rental' ? '' : 'none';
+  }
+  $('serviceType').onchange = syncServiceFields;
+
+  $('btn-quote').onclick = async () => {
+    const s = $('serviceType').value;
+    const body = {
+      serviceType: s,
+      pickup: { address: $('pAddr').value, latitude: Number($('pLat').value), longitude: Number($('pLng').value), cityId: $('city').value },
+      pickupAt: toIso($('pickupAt').value),
+      passengers: Number($('passengers').value) || 1,
+    };
+    if (s !== 'local_rental') body.drop = { address: $('dAddr').value, latitude: Number($('dLat').value), longitude: Number($('dLng').value) };
+    if (s === 'round_trip') body.returnAt = toIso($('returnAt').value);
+    if (s === 'local_rental') body.hours = Number($('hours').value);
+    const box = $('options');
+    box.textContent = '';
+    state.vehicleId = null;
+    $('btn-book').disabled = true;
+    try {
+      state.quote = await api('POST', '/quotes', body);
+      if (!state.quote.options.length) { box.textContent = 'No vehicles available for this trip (check pricing rules).'; return; }
+      const info = document.createElement('div');
+      info.className = 'muted';
+      info.textContent = state.quote.optionCount + ' option(s) · ' + state.quote.distanceKm + ' km (' + state.quote.distanceSource + ') · quote valid until ' + new Date(state.quote.expiresAt).toLocaleTimeString();
+      box.appendChild(info);
+      for (const o of state.quote.options) {
+        const div = document.createElement('div');
+        div.className = 'option';
+        const left = document.createElement('div');
+        const name = document.createElement('strong');
+        name.textContent = o.vehicleCategory.name + ' · ' + o.vehicleCategory.seatingCapacity + ' seats';
+        const lines = document.createElement('div');
+        lines.className = 'lines';
+        lines.textContent = o.fare.lines.map((l) => l.label + ' ' + rupees(l.amount)).join(' · ');
+        left.append(name, lines);
+        const right = document.createElement('div');
+        right.className = 'price';
+        right.textContent = rupees(o.fare.total);
+        div.append(left, right);
+        div.onclick = () => {
+          document.querySelectorAll('.option').forEach((x) => x.classList.remove('selected'));
+          div.classList.add('selected');
+          state.vehicleId = o.vehicleCategory.id;
+          $('btn-book').disabled = false;
+          $('booking-state').textContent = 'Selected ' + o.vehicleCategory.name + ' for ' + rupees(o.fare.total) + '.';
+        };
+        box.appendChild(div);
+      }
+      markDone('s-quote');
+    } catch (e) { box.textContent = '⚠ ' + e.message; }
+  };
+
+  // 3. Book
+  $('btn-book').onclick = async () => {
+    try {
+      const b = await api('POST', '/bookings', {
+        quoteId: state.quote.id,
+        vehicleCategoryId: state.vehicleId,
+        passengerName: $('passengerName').value.trim() || undefined,
+      }, { 'Idempotency-Key': crypto.randomUUID() });
+      state.reference = b.reference;
+      showBooking(b);
+      $('btn-pay').disabled = false;
+      $('btn-refresh').disabled = false;
+      $('pay-state').textContent = 'Ready to pay ' + rupees(b.fare.total) + '.';
+      markDone('s-book');
+    } catch (e) { fail('booking-state', e); }
+  };
+
+  function showBooking(b) {
+    const el = $('booking-state');
+    el.textContent = '';
+    const ref = document.createElement('strong');
+    ref.textContent = b.reference + ' ';
+    const st = document.createElement('span');
+    st.className = 'status' + (b.status === 'confirmed' ? ' ok' : b.status === 'cancelled' ? ' bad' : '');
+    st.textContent = b.status;
+    el.append(ref, st, document.createTextNode(' · ' + rupees(b.fare.total)));
+  }
+
+  // 4. Pay
+  $('btn-pay').onclick = async () => {
+    let opts;
+    try {
+      opts = await api('POST', '/bookings/' + state.reference + '/payments');
+    } catch (e) { return fail('pay-state', e); }
+    if (typeof Razorpay === 'undefined') { $('pay-state').textContent = '⚠ Razorpay Checkout did not load.'; return; }
+    const rzp = new Razorpay({
+      key: opts.keyId,
+      order_id: opts.orderId,
+      amount: opts.amountPaise,
+      currency: opts.currency,
+      name: opts.name,
+      description: opts.description,
+      prefill: opts.prefill,
+      handler: async (resp) => {
+        try {
+          const r = await api('POST', '/payments/verify', {
+            razorpayOrderId: resp.razorpay_order_id,
+            razorpayPaymentId: resp.razorpay_payment_id,
+            razorpaySignature: resp.razorpay_signature,
+          });
+          $('pay-state').textContent = 'Payment ' + r.payment.status + ' · booking is now ' + r.bookingStatus + '.';
+          if (r.bookingStatus === 'confirmed') markDone('s-pay');
+          refreshBooking();
+        } catch (e) { fail('pay-state', e); }
+      },
+      modal: { ondismiss: () => { $('pay-state').textContent = 'Checkout closed. You can try again.'; } },
+    });
+    rzp.on('payment.failed', (resp) => {
+      log('payment.failed', resp.error);
+      $('pay-state').textContent = '⚠ Payment failed: ' + (resp.error && resp.error.description);
+    });
+    rzp.open();
+  };
+
+  async function refreshBooking() {
+    try { showBooking(await api('GET', '/bookings/' + state.reference)); } catch (e) { fail('booking-state', e); }
+  }
+  $('btn-refresh').onclick = refreshBooking;
+
+  // Start-up: master data and an existing session.
+  (async () => {
+    $('pickupAt').value = localIn(26);
+    $('returnAt').value = localIn(26 + 48);
+    try {
+      const [services, cities] = await Promise.all([api('GET', '/service-types'), api('GET', '/cities')]);
+      for (const s of services) $('serviceType').add(new Option(s.name, s.key));
+      for (const c of cities) $('city').add(new Option(c.name + ', ' + c.state, c.id));
+    } catch (e) { log('Could not load master data: ' + e.message); }
+    syncServiceFields();
+    if (state.token) {
+      try { showAuth(await api('GET', '/auth/me')); }
+      catch { state.token = null; sessionStorage.removeItem('gcx_token'); showAuth(null); }
+    }
+  })();
+</script>
+</body>
+</html>

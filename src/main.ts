@@ -7,6 +7,7 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { AppModule } from './app.module.js';
 import type { Database } from './database/database.module.js';
 import { migrateAndSeed } from './database/migrate.js';
+import { testCheckoutHandler } from './dev/test-checkout.js';
 import { setupApp } from './setup-app.js';
 import { bootstrapSuperAdmin } from './users/bootstrap-super-admin.js';
 
@@ -61,6 +62,13 @@ async function bootstrap() {
     },
   );
   SwaggerModule.setup('api/docs', app, document);
+
+  if (config.get<string>('TEST_CHECKOUT_ENABLED') === 'true') {
+    app.use('/test-checkout', testCheckoutHandler());
+    new Logger('TestCheckout').warn(
+      'Test checkout page is ON at /test-checkout. Turn off TEST_CHECKOUT_ENABLED when done.',
+    );
+  }
 
   const port = config.get<number>('PORT', 3000);
   await app.listen(port);

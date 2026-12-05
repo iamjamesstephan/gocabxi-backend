@@ -259,6 +259,13 @@ reason to cancel or move back, and is audited.
 - Settings: `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`. Without the keys,
   starting a payment answers 503; without the webhook secret, the webhook answers 503.
 
+### Test checkout page
+
+With `TEST_CHECKOUT_ENABLED=true`, `GET /test-checkout` serves `tools/test-checkout.html`: OTP sign-in →
+quote → book → Razorpay Checkout (test mode) → verify → booking status. It calls the API on the same
+origin and holds no secrets (the access token stays in the browser tab's session storage). It is off
+by default and logs a warning while on; turn it off after testing.
+
 ## Tests
 
 ```bash
