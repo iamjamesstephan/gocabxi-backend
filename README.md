@@ -238,6 +238,27 @@ Staff: `GET /api/v1/admin/bookings?reference=&mobile=&status=&from=&to=` and
 `POST /api/v1/admin/bookings/{reference}/status` `{ status, reason? }` needs `bookings.edit`, requires a
 reason to cancel or move back, and is audited.
 
+### Payments (Razorpay)
+
+1. `POST /api/v1/bookings/{reference}/payments` (the booking's customer): creates a Razorpay order for
+   the booking's locked fare, or reuses the open one, and returns the Checkout options
+   (`keyId`, `orderId`, `amountPaise`, `prefill`, …).
+2. The app opens Razorpay Checkout with them.
+3. `POST /api/v1/payments/verify` with Checkout's `razorpayOrderId`, `razorpayPaymentId`,
+   `razorpaySignature`: the signature is checked with the key secret; then the payment is `paid` and
+   the booking moves `pending_payment → payment_confirmed → confirmed` (system).
+4. `POST /api/v1/payments/razorpay/webhook` (Razorpay → server): checked with `X-Razorpay-Signature`
+   over the raw body; each `X-Razorpay-Event-Id` is processed once. Handles `payment.captured`,
+   `order.paid` (confirm) and `payment.failed`. Confirms bookings even if the app never calls verify.
+
+- A webhook amount different from the order is not trusted (audit `payments.amount_mismatch`).
+- A payment for a booking already cancelled or paid is recorded and flagged for refund
+  (audit `payments.refund_needed`). Refunds come with cancellation policies.
+- `GET /api/v1/bookings/{reference}/payments` (customer) and `GET /api/v1/admin/payments`
+  (`payments.view`: Finance, Admin) list payments.
+- Settings: `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`. Without the keys,
+  starting a payment answers 503; without the webhook secret, the webhook answers 503.
+
 ## Tests
 
 ```bash

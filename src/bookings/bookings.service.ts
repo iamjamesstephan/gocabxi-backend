@@ -303,6 +303,34 @@ export class BookingsService {
     return this.getForStaff(reference);
   }
 
+  /**
+   * After a successful payment, inside the payment's transaction: a booking
+   * awaiting payment becomes `payment_confirmed`, then `confirmed` (system).
+   * Returns the booking's status before, so the caller can flag a payment for
+   * a booking that was already paid or cancelled.
+   */
+  async confirmPaid(tx: Tx, bookingId: string): Promise<BookingStatus> {
+    const [booking] = await tx
+      .select()
+      .from(bookings)
+      .where(eq(bookings.id, bookingId))
+      .for('update');
+    if (!booking) throw new NotFoundException('Booking not found');
+    const before = booking.status;
+    if (before !== 'pending_payment') return before;
+    await this.transition(tx, booking, 'payment_confirmed', {
+      type: 'system',
+      reason: 'Payment received',
+    });
+    await this.transition(
+      tx,
+      { ...booking, status: 'payment_confirmed' },
+      'confirmed',
+      { type: 'system', reason: 'Booking confirmed after payment' },
+    );
+    return before;
+  }
+
   // --- Helpers ---------------------------------------------------------------
 
   /**

@@ -7,6 +7,7 @@ import { BookingsModule } from './bookings/bookings.module.js';
 import { DatabaseModule } from './database/database.module.js';
 import { HealthController } from './health/health.controller.js';
 import { MasterDataModule } from './master-data/master-data.module.js';
+import { PaymentsModule } from './payments/payments.module.js';
 import { PermissionsModule } from './permissions/permissions.module.js';
 import { PricingModule } from './pricing/pricing.module.js';
 import { QuotesModule } from './quotes/quotes.module.js';
@@ -31,6 +32,7 @@ import { SmsModule } from './sms/sms.module.js';
     PricingModule,
     QuotesModule,
     BookingsModule,
+    PaymentsModule,
   ],
   controllers: [HealthController],
 })

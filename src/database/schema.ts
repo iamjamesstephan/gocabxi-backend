@@ -705,3 +705,67 @@ export const bookingStatusHistory = pgTable(
     index('booking_status_history_booking_idx').on(t.bookingId, t.createdAt),
   ],
 );
+
+// ---------------------------------------------------------------------------
+// Payments (SRS §19; Super Admin UI §16)
+// ---------------------------------------------------------------------------
+
+export const paymentStatus = pgEnum('payment_status', [
+  'initiated',
+  'paid',
+  'failed',
+  'refunded',
+  'partially_refunded',
+]);
+
+/** One gateway order per payment attempt for a booking. Amounts in paise. */
+export const payments = pgTable(
+  'payments',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    bookingId: uuid('booking_id')
+      .notNull()
+      .references(() => bookings.id, { onDelete: 'restrict' }),
+    amountPaise: integer('amount_paise').notNull(),
+    currency: varchar('currency', { length: 3 }).notNull().default('INR'),
+    status: paymentStatus('status').notNull().default('initiated'),
+    gateway: varchar('gateway', { length: 20 }).notNull().default('razorpay'),
+    gatewayOrderId: varchar('gateway_order_id', { length: 64 })
+      .notNull()
+      .unique(),
+    gatewayPaymentId: varchar('gateway_payment_id', { length: 64 }).unique(),
+    /** upi, card, netbanking, wallet… as reported by the gateway. */
+    method: varchar('method', { length: 30 }),
+    failureReason: text('failure_reason'),
+    paidAt: timestamp('paid_at', { withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [
+    index('payments_booking_idx').on(t.bookingId),
+    index('payments_status_idx').on(t.status, t.createdAt),
+    check('payments_amount_positive', sql`${t.amountPaise} > 0`),
+  ],
+);
+
+export type Payment = typeof payments.$inferSelect;
+
+/**
+ * Gateway webhooks received, keyed by the gateway's event id, so a redelivered
+ * event is processed once (BR-010) and every callback is kept for reconciliation.
+ */
+export const paymentEvents = pgTable(
+  'payment_events',
+  {
+    id: varchar('id', { length: 100 }).primaryKey(),
+    gateway: varchar('gateway', { length: 20 }).notNull(),
+    type: varchar('type', { length: 60 }).notNull(),
+    paymentId: uuid('payment_id').references(() => payments.id, {
+      onDelete: 'set null',
+    }),
+    payload: jsonb('payload').notNull(),
+    receivedAt: timestamp('received_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [index('payment_events_payment_idx').on(t.paymentId)],
+);

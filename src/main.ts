@@ -11,7 +11,8 @@ import { setupApp } from './setup-app.js';
 import { bootstrapSuperAdmin } from './users/bootstrap-super-admin.js';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  // rawBody: the Razorpay webhook signature is computed over the exact bytes.
+  const app = await NestFactory.create(AppModule, { rawBody: true });
   app.enableShutdownHooks();
   setupApp(app);
 
