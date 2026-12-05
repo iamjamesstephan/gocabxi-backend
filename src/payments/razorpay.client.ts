@@ -7,7 +7,7 @@ export class PaymentsNotConfiguredError extends Error {
     super('Payments are not configured');
   }
 }
-
+ 
 export class GatewayError extends Error {}
 
 /** Constant-time comparison of two hex HMACs. */
