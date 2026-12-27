@@ -16,6 +16,7 @@ import { RedisModule } from './redis/redis.module.js';
 import { RolesModule } from './roles/roles.module.js';
 import { SettingsModule } from './settings/settings.module.js';
 import { SmsModule } from './sms/sms.module.js';
+import { VendorsModule } from './vendors/vendors.module.js';
 
 @Module({
   imports: [
@@ -34,6 +35,7 @@ import { SmsModule } from './sms/sms.module.js';
     QuotesModule,
     BookingsModule,
     CancellationModule,
+    VendorsModule,
     PaymentsModule,
   ],
   controllers: [HealthController],

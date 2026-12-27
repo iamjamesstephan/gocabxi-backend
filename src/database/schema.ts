@@ -48,7 +48,9 @@ export const roles = pgTable(
     description: text('description'),
     scope: roleScope('scope').notNull(),
     /** Set only for a vendor's custom roles; the FK is added with the vendors table. */
-    vendorId: uuid('vendor_id'),
+    vendorId: uuid('vendor_id').references((): AnyPgColumn => vendors.id, {
+      onDelete: 'restrict',
+    }),
     /** Built-in roles are seeded by the app and cannot be deleted. */
     isSystem: boolean('is_system').notNull().default(false),
     ...timestamps,
@@ -173,7 +175,9 @@ export const userRoles = pgTable(
     roleId: uuid('role_id')
       .notNull()
       .references(() => roles.id, { onDelete: 'restrict' }),
-    vendorId: uuid('vendor_id'),
+    vendorId: uuid('vendor_id').references((): AnyPgColumn => vendors.id, {
+      onDelete: 'restrict',
+    }),
     createdBy: uuid('created_by').references(() => users.id, {
       onDelete: 'set null',
     }),
@@ -867,3 +871,178 @@ export const refunds = pgTable(
 );
 
 export type Refund = typeof refunds.$inferSelect;
+
+// ---------------------------------------------------------------------------
+// Vendors (SRS §12-13; Vendor UI §1-5)
+// ---------------------------------------------------------------------------
+
+/**
+ * Draft → Submitted → Under review → Approved → Active ⇄ Suspended; any → Deactivated.
+ * Rejected goes back to the vendor to fix and resubmit (VEN-ONB-010).
+ * Only `active` vendors receive bookings (BR-001, BR-014).
+ */
+export const vendorStatus = pgEnum('vendor_status', [
+  'draft',
+  'submitted',
+  'under_review',
+  'approved',
+  'rejected',
+  'active',
+  'suspended',
+  'deactivated',
+]);
+
+export const vendors = pgTable(
+  'vendors',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    /** Human-readable, e.g. `VND-7KQ4M2`. */
+    code: varchar('code', { length: 20 }).notNull().unique(),
+    displayName: varchar('display_name', { length: 150 }).notNull(),
+    legalName: varchar('legal_name', { length: 200 }),
+    businessType: varchar('business_type', { length: 40 }),
+    contactName: varchar('contact_name', { length: 150 }).notNull(),
+    /** E.164. */
+    mobile: varchar('mobile', { length: 20 }).notNull(),
+    email: varchar('email', { length: 255 }),
+    alternateMobile: varchar('alternate_mobile', { length: 20 }),
+    website: varchar('website', { length: 255 }),
+    yearsInBusiness: integer('years_in_business'),
+    /** `{ line1, line2, city, state, country, pincode }`. */
+    address: jsonb('address'),
+    billingAddress: jsonb('billing_address'),
+    pan: varchar('pan', { length: 10 }),
+    gstin: varchar('gstin', { length: 15 }),
+    registrationNumber: varchar('registration_number', { length: 50 }),
+    /** `{ accountHolderName, bankName, accountNumber, ifsc, branch, upiId, settlementPreference }`. */
+    bank: jsonb('bank'),
+    /** Approximate fleet size (VEN-ONB-004). */
+    driverCapacity: integer('driver_capacity'),
+    vehicleCapacity: integer('vehicle_capacity'),
+    status: vendorStatus('status').notNull().default('draft'),
+    /** Last rejection or suspension reason shown to the vendor. */
+    statusReason: text('status_reason'),
+    submittedAt: timestamp('submitted_at', { withTimezone: true }),
+    approvedAt: timestamp('approved_at', { withTimezone: true }),
+    createdBy: uuid('created_by').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    ...timestamps,
+  },
+  (t) => [
+    index('vendors_status_idx').on(t.status),
+    index('vendors_mobile_idx').on(t.mobile),
+  ],
+);
+
+export type Vendor = typeof vendors.$inferSelect;
+
+/** Cities a vendor serves (VEN-ONB-005). */
+export const vendorCities = pgTable(
+  'vendor_cities',
+  {
+    vendorId: uuid('vendor_id')
+      .notNull()
+      .references(() => vendors.id, { onDelete: 'cascade' }),
+    cityId: uuid('city_id')
+      .notNull()
+      .references(() => cities.id, { onDelete: 'restrict' }),
+  },
+  (t) => [
+    primaryKey({ columns: [t.vendorId, t.cityId] }),
+    index('vendor_cities_city_idx').on(t.cityId),
+  ],
+);
+
+/** Services a vendor provides (VEN-ONB-005). */
+export const vendorServiceTypes = pgTable(
+  'vendor_service_types',
+  {
+    vendorId: uuid('vendor_id')
+      .notNull()
+      .references(() => vendors.id, { onDelete: 'cascade' }),
+    serviceTypeId: uuid('service_type_id')
+      .notNull()
+      .references(() => serviceTypes.id, { onDelete: 'restrict' }),
+  },
+  (t) => [primaryKey({ columns: [t.vendorId, t.serviceTypeId] })],
+);
+
+/** Vehicle categories a vendor can supply (VEN-ONB-006). */
+export const vendorVehicleCategories = pgTable(
+  'vendor_vehicle_categories',
+  {
+    vendorId: uuid('vendor_id')
+      .notNull()
+      .references(() => vendors.id, { onDelete: 'cascade' }),
+    vehicleCategoryId: uuid('vehicle_category_id')
+      .notNull()
+      .references(() => vehicleCategories.id, { onDelete: 'restrict' }),
+  },
+  (t) => [primaryKey({ columns: [t.vendorId, t.vehicleCategoryId] })],
+);
+
+/** Every vendor status change, timestamped and attributed (VEN-ONB-012). */
+export const vendorStatusHistory = pgTable(
+  'vendor_status_history',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    vendorId: uuid('vendor_id')
+      .notNull()
+      .references(() => vendors.id, { onDelete: 'cascade' }),
+    fromStatus: vendorStatus('from_status'),
+    toStatus: vendorStatus('to_status').notNull(),
+    actorUserId: uuid('actor_user_id').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    reason: text('reason'),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    index('vendor_status_history_vendor_idx').on(t.vendorId, t.createdAt),
+  ],
+);
+
+/**
+ * Commercial terms (VEN-ONB-007), versioned by effective dates. `commission`:
+ * GoCabxi keeps `commission_bp` of the fare; `fixed_payout`: the vendor gets
+ * `fixed_payout_paise` per trip. Amounts in paise.
+ */
+export const vendorCommercialTerms = pgTable(
+  'vendor_commercial_terms',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    vendorId: uuid('vendor_id')
+      .notNull()
+      .references(() => vendors.id, { onDelete: 'cascade' }),
+    model: varchar('model', { length: 20 }).notNull(),
+    commissionBp: integer('commission_bp'),
+    fixedPayoutPaise: integer('fixed_payout_paise'),
+    minimumPayoutPaise: integer('minimum_payout_paise').notNull().default(0),
+    notes: text('notes'),
+    effectiveFrom: timestamp('effective_from', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    effectiveUntil: timestamp('effective_until', { withTimezone: true }),
+    createdBy: uuid('created_by').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    index('vendor_commercial_terms_vendor_idx').on(t.vendorId, t.effectiveFrom),
+    check(
+      'vendor_commercial_terms_model',
+      sql`(${t.model} = 'commission' and ${t.commissionBp} between 0 and 10000)
+        or (${t.model} = 'fixed_payout' and ${t.fixedPayoutPaise} >= 0)`,
+    ),
+    check(
+      'vendor_commercial_terms_effective_order',
+      sql`${t.effectiveUntil} is null or ${t.effectiveUntil} > ${t.effectiveFrom}`,
+    ),
+  ],
+);

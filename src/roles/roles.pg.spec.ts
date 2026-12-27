@@ -3,7 +3,7 @@ import { count, eq } from 'drizzle-orm';
 import type { PgliteDatabase } from 'drizzle-orm/pglite';
 import { createTestDb, pgErrorCode } from '../../test/pg-test-db.js';
 import type { Database } from '../database/database.module.js';
-import { roles } from '../database/schema.js';
+import { roles, vendors } from '../database/schema.js';
 import { RolesService } from './roles.service.js';
 import { SYSTEM_ROLES, seedSystemRoles } from './system-roles.js';
 
@@ -50,7 +50,15 @@ describe('roles table (PostgreSQL)', () => {
   });
 
   it('allows the same key for a vendor custom role, once per vendor', async () => {
-    const vendorId = '018f0000-0000-7000-8000-000000000001';
+    const [{ id: vendorId }] = await db
+      .insert(vendors)
+      .values({
+        code: 'VND-TEST01',
+        displayName: 'Test vendor',
+        contactName: 'Owner',
+        mobile: '+919000000001',
+      })
+      .returning({ id: vendors.id });
     await db.insert(roles).values({
       key: 'admin',
       name: 'Vendor admin',

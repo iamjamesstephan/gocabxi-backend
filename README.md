@@ -289,6 +289,31 @@ update them; payments become `refunded` or `partially_refunded`. A payment that 
 cancellation is refunded in full automatically. Finance: `GET /api/v1/admin/refunds?status=`
 (`refunds.view`) and `POST /api/v1/admin/refunds/{id}/retry` (`refunds.refund`).
 
+### Vendors (onboarding)
+
+`vendors` (SRS §12; Vendor UI §1-5) with service cities, service types and vehicle categories, status
+history and versioned commercial terms. Status: `draft → submitted → under_review → approved → active ⇄
+suspended`, `rejected` back to the vendor for resubmission, `deactivated` final. **Only `active`
+vendors receive bookings**; activation needs commercial terms.
+
+Vendor portal (any signed-in user; limited to their own vendor):
+
+| Endpoint | |
+|---|---|
+| `POST /api/v1/vendor/registration` | `{ displayName, … }`: creates a draft vendor; the caller becomes its Vendor Admin (one vendor per user; not for staff) |
+| `GET /api/v1/vendor/profile` | own vendor (bank account in full for the Vendor Admin) |
+| `PATCH /api/v1/vendor/profile` | everything while draft/rejected; only contact details after submitting |
+| `POST /api/v1/vendor/profile/submit` | needs legal name, business type, address, PAN, bank (holder, account, IFSC), ≥1 city, service and vehicle category; lists what is missing |
+
+Admin (`/api/v1/admin/vendors`): list/search and detail with history (`vendors.view`; bank account masked
+unless `settlements.view`), create for an owner's mobile who becomes Vendor Admin and signs in by OTP
+(`vendors.create`), edit (`vendors.edit`), `review`/`approve`/`activate` (`vendors.approve`), `reject`
+with reason (`vendors.reject`), `suspend`/`deactivate` with reason (`vendors.delete`),
+`GET/PUT …/commercial-terms` (`commission` % or `fixed_payout` ₹, minimum payout; `vendors.configure`).
+All changes are audited.
+
+Not yet: vendor documents (waiting on the storage decision), vendor staff, drivers and vehicles.
+
 ### Test checkout page
 
 With `TEST_CHECKOUT_ENABLED=true`, `GET /test-checkout` serves `tools/test-checkout.html`: OTP sign-in →
