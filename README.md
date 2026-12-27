@@ -183,6 +183,7 @@ audited):
 |---|---|---|
 | `gstRatePercent` | 5 | GST on fares (cab services without input tax credit; confirm with your CA) |
 | `nightStart`, `nightEnd` | 22:00, 06:00 (IST) | night charge window |
+| `vendorResponseMinutes` | 15 | how long a vendor has to accept or reject an offer |
 
 A pricing rule can override them (`gstRatePercent`, `nightStart`, `nightEnd`); `null` on a rule means
 "use the platform setting".
@@ -336,6 +337,32 @@ Status: `pending → active` (approved) or `rejected`; `active ⇄ suspended`; `
   detail with history, `approve` / `reject` / `suspend` / `reactivate` / `deactivate` (reason required to
   reject, suspend or deactivate). Audited.
 - Document files are not stored yet (waiting on the storage decision); numbers and expiry dates are.
+
+### Dispatch (vendor-led)
+
+SRS §17: Customer → GoCabxi → eligible vendor → vendor accepts → vendor assigns its driver and vehicle.
+
+1. When a booking becomes `confirmed` (payment received), it is offered automatically to the best
+   **eligible** vendor: `active`, covering the pickup city, service and vehicle category, with at least one
+   assignable vehicle of that category seating the passengers and one active driver; most assignable
+   vehicles first. Offers expire after `vendorResponseMinutes` (platform setting, default 15).
+2. Vendor inbox `GET /api/v1/vendor/offers`: `accept` (before the deadline), `reject` (reason; goes to
+   the next vendor). The passenger's mobile is shown only after accepting.
+3. `assign` `{ driverId, vehicleId }`: the vendor's own active driver and vehicle, documents valid,
+   mapped to each other, of the booked category with enough seats, and not on an overlapping trip
+   (trip time estimated at 40 km/h + 1 h turnaround; rentals by hours; round trips until return).
+   `reassign` (reason) before the trip starts; `release` (reason) gives the booking back for re-offer.
+4. A booking holds at most one open offer and one active assignment (database constraints, BKG-012).
+   Rejected, expired and released bookings move to the next vendor not tried; when none is left the
+   booking stays `confirmed` in the Operations queue. Expired offers are swept every minute
+   (`DISPATCH_SWEEP_ENABLED=false` turns it off; rows are claimed with SKIP LOCKED).
+5. Operations: `GET /api/v1/admin/dispatch/queue`, `GET /api/v1/admin/bookings/{ref}/dispatch` (offers,
+   assignments, eligible vendors; `dispatch.view`); `POST …/dispatch/auto` and `…/dispatch/offer`
+   `{ vendorId, reason }` (`bookings.assign`); `…/dispatch/assign` `{ driverId, vehicleId, reason }`
+   direct assignment (`bookings.reassign`). The generic status endpoint no longer moves bookings into
+   or out of dispatch states.
+6. Customers see the assigned driver and vehicle on their booking; drivers see their trips with the
+   passenger's contact at `GET /api/v1/driver/trips`. Cancelling withdraws the offer and frees the driver.
 
 ### Test checkout page
 

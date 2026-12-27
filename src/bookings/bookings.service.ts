@@ -16,10 +16,14 @@ import type { Database } from '../database/database.module.js';
 import { isUniqueViolation } from '../database/pg-errors.js';
 import {
   bookings,
+  bookingOffers,
   bookingStatusHistory,
+  drivers,
+  driverAssignments,
   payments,
   quotes,
   serviceTypes,
+  vehicles,
   type Booking,
 } from '../database/schema.js';
 import { fareView } from '../pricing/pricing.service.js';
@@ -36,7 +40,7 @@ import {
 import type { CreateBookingDto } from './bookings.dto.js';
 
 type Tx = PgAsyncDatabase<any, any>;
-type ActorType = 'customer' | 'staff' | 'system';
+type ActorType = 'customer' | 'staff' | 'vendor' | 'driver' | 'system';
 export type BookingFilter = 'upcoming' | 'completed' | 'cancelled';
 /** Staff cancellations: no charge (platform's side), the policy, or a no-show. */
 export type CancellationChargeMode = 'none' | 'policy' | 'no_show';
@@ -216,7 +220,11 @@ export class BookingsService {
           : desc(bookings.pickupAt),
       )
       .limit(100);
-    return rows.map((r) => this.view(r.booking, r.serviceType));
+    const assigned = await this.assignmentsFor(rows.map((r) => r.booking.id));
+    return rows.map((r) => ({
+      ...this.view(r.booking, r.serviceType),
+      assignment: assigned.get(r.booking.id) ?? null,
+    }));
   }
 
   /** A customer's own booking; someone else's is simply not found. */
@@ -228,7 +236,11 @@ export class BookingsService {
       ),
     );
     if (!row) throw new NotFoundException('Booking not found');
-    return this.view(row.booking, row.serviceType);
+    const assigned = await this.assignmentsFor([row.booking.id]);
+    return {
+      ...this.view(row.booking, row.serviceType),
+      assignment: assigned.get(row.booking.id) ?? null,
+    };
   }
 
   /**
@@ -325,9 +337,11 @@ export class BookingsService {
       .from(bookingStatusHistory)
       .where(eq(bookingStatusHistory.bookingId, row.booking.id))
       .orderBy(asc(bookingStatusHistory.createdAt));
+    const assigned = await this.assignmentsFor([row.booking.id]);
     return {
       ...this.view(row.booking, row.serviceType),
       customerUserId: row.booking.customerUserId,
+      assignment: assigned.get(row.booking.id) ?? null,
       history: history.map((h) => ({
         from: h.fromStatus,
         to: h.toStatus,
@@ -349,6 +363,19 @@ export class BookingsService {
   ) {
     const refundId = await this.db.transaction(async (tx) => {
       const booking = await this.lock(tx, reference);
+      const dispatchStates: BookingStatus[] = [
+        'vendor_offered',
+        'vendor_accepted',
+        'driver_assigned',
+      ];
+      if (
+        dispatchStates.includes(to) ||
+        (dispatchStates.includes(booking.status) && to === 'confirmed')
+      ) {
+        throw new ConflictException(
+          'Use the dispatch endpoints to offer, assign or take back a booking',
+        );
+      }
       if (to === 'cancelled') {
         return this.cancel(tx, booking, chargeMode, {
           type: 'staff',
@@ -389,6 +416,77 @@ export class BookingsService {
       { type: 'system', reason: 'Booking confirmed after payment' },
     );
     return before;
+  }
+
+  /**
+   * For dispatch: moves a booking along its lifecycle inside the caller's
+   * transaction (locks the row; checks the transition).
+   */
+  async move(
+    tx: Tx,
+    bookingId: string,
+    to: BookingStatus,
+    actor: { type: ActorType; user?: AuthUser; reason?: string },
+  ): Promise<Booking> {
+    const [booking] = await tx
+      .select()
+      .from(bookings)
+      .where(eq(bookings.id, bookingId))
+      .for('update');
+    if (!booking) throw new NotFoundException('Booking not found');
+    await this.transition(tx, booking, to, actor);
+    return { ...booking, status: to };
+  }
+
+  /** The active driver and vehicle of each booking (DISP-007). */
+  async assignmentsFor(bookingIds: string[]) {
+    const out = new Map<
+      string,
+      {
+        driver: { name: string; mobile: string };
+        vehicle: {
+          registrationNumber: string;
+          make: string;
+          model: string;
+          color: string | null;
+        };
+        assignedAt: Date;
+      }
+    >();
+    if (bookingIds.length === 0) return out;
+    const rows = await this.db
+      .select({
+        bookingId: driverAssignments.bookingId,
+        assignedAt: driverAssignments.assignedAt,
+        name: drivers.fullName,
+        mobile: drivers.mobile,
+        registrationNumber: vehicles.registrationNumber,
+        make: vehicles.make,
+        model: vehicles.model,
+        color: vehicles.color,
+      })
+      .from(driverAssignments)
+      .innerJoin(drivers, eq(drivers.id, driverAssignments.driverId))
+      .innerJoin(vehicles, eq(vehicles.id, driverAssignments.vehicleId))
+      .where(
+        and(
+          inArray(driverAssignments.bookingId, bookingIds),
+          eq(driverAssignments.isActive, true),
+        ),
+      );
+    for (const r of rows) {
+      out.set(r.bookingId, {
+        driver: { name: r.name, mobile: r.mobile },
+        vehicle: {
+          registrationNumber: r.registrationNumber,
+          make: r.make,
+          model: r.model,
+          color: r.color,
+        },
+        assignedAt: r.assignedAt,
+      });
+    }
+    return out;
   }
 
   // --- Helpers ---------------------------------------------------------------
@@ -455,6 +553,33 @@ export class BookingsService {
     }
     const terms = await this.cancellationTerms(tx, booking, mode, new Date());
     await this.transition(tx, booking, 'cancelled', actor);
+    // Release the vendor and driver (SRS §38.4).
+    await tx
+      .update(bookingOffers)
+      .set({
+        status: 'withdrawn',
+        respondedAt: new Date(),
+        reason: 'Booking cancelled',
+      })
+      .where(
+        and(
+          eq(bookingOffers.bookingId, booking.id),
+          inArray(bookingOffers.status, ['offered', 'accepted']),
+        ),
+      );
+    await tx
+      .update(driverAssignments)
+      .set({
+        isActive: false,
+        endedAt: new Date(),
+        endReason: 'Booking cancelled',
+      })
+      .where(
+        and(
+          eq(driverAssignments.bookingId, booking.id),
+          eq(driverAssignments.isActive, true),
+        ),
+      );
     await tx
       .update(bookings)
       .set({

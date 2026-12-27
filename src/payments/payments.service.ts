@@ -13,6 +13,7 @@ import type { PgAsyncDatabase } from 'drizzle-orm/pg-core';
 import { recordAudit } from '../audit/record-audit.js';
 import type { AuthUser } from '../auth/auth-user.js';
 import { BookingsService } from '../bookings/bookings.service.js';
+import { DispatchService } from '../dispatch/dispatch.service.js';
 import { refundView, RefundsService } from '../refunds/refunds.service.js';
 import { toRupees } from '../common/money.js';
 import type { Database } from '../database/database.module.js';
@@ -69,6 +70,7 @@ export class PaymentsService {
     private readonly razorpay: RazorpayClient,
     private readonly bookingsService: BookingsService,
     private readonly refunds: RefundsService,
+    private readonly dispatch: DispatchService,
   ) {}
 
   /**
@@ -332,7 +334,7 @@ export class PaymentsService {
     gateway: Partial<GatewayPayment> & { id: string },
     source: 'checkout' | 'webhook',
   ) {
-    const refundId = await this.db.transaction(async (tx) => {
+    const outcome = await this.db.transaction(async (tx) => {
       const [payment] = await tx
         .select()
         .from(payments)
@@ -394,17 +396,28 @@ export class PaymentsService {
           bookingStatus: before,
           gatewayPaymentId: gateway.id,
         });
-        return this.refunds.createPending(tx, {
+        const refundId = await this.refunds.createPending(tx, {
           bookingId: payment.bookingId,
           paymentId: payment.id,
           amountPaise: payment.amountPaise,
           reason: `Paid after the booking was ${before}`,
         });
+        return { refundId, confirmedBookingId: null };
       }
-      return null;
+      return { refundId: null, confirmedBookingId: payment.bookingId };
     });
-    // The gateway call happens after commit; a failure is kept for Finance to retry.
-    if (refundId) await this.refunds.process(refundId);
+    // Network work happens after commit: the refund call (kept for Finance to
+    // retry on failure) and offering the newly confirmed booking to a vendor.
+    if (outcome?.refundId) await this.refunds.process(outcome.refundId);
+    if (outcome?.confirmedBookingId) {
+      await this.dispatch
+        .autoOffer(outcome.confirmedBookingId)
+        .catch((e: unknown) =>
+          this.logger.error(
+            `Auto-offer failed: ${e instanceof Error ? e.message : String(e)}`,
+          ),
+        );
+    }
   }
 
   private async markFailed(paymentId: string, gateway: GatewayPayment) {

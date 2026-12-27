@@ -1216,3 +1216,93 @@ export const fleetStatusHistory = pgTable(
     ),
   ],
 );
+
+// ---------------------------------------------------------------------------
+// Dispatch (SRS §17; BKG-005..012; BR-005..007, BR-013)
+// ---------------------------------------------------------------------------
+
+/**
+ * `offered` waits for the vendor until `respond_by`; `accepted` holds the
+ * booking; the others are closed. A booking has at most one open offer.
+ */
+export const offerStatus = pgEnum('offer_status', [
+  'offered',
+  'accepted',
+  'rejected',
+  'expired',
+  'withdrawn',
+]);
+
+export const bookingOffers = pgTable(
+  'booking_offers',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    bookingId: uuid('booking_id')
+      .notNull()
+      .references(() => bookings.id, { onDelete: 'restrict' }),
+    vendorId: uuid('vendor_id')
+      .notNull()
+      .references(() => vendors.id, { onDelete: 'restrict' }),
+    status: offerStatus('status').notNull().default('offered'),
+    offeredAt: timestamp('offered_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    respondBy: timestamp('respond_by', { withTimezone: true }).notNull(),
+    respondedAt: timestamp('responded_at', { withTimezone: true }),
+    /** Null when the system offered it. */
+    offeredBy: uuid('offered_by').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    respondedBy: uuid('responded_by').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    reason: text('reason'),
+  },
+  (t) => [
+    uniqueIndex('booking_offers_one_open')
+      .on(t.bookingId)
+      .where(sql`${t.status} in ('offered', 'accepted')`),
+    index('booking_offers_vendor_idx').on(t.vendorId, t.status),
+    index('booking_offers_due_idx')
+      .on(t.respondBy)
+      .where(sql`${t.status} = 'offered'`),
+  ],
+);
+
+export type BookingOffer = typeof bookingOffers.$inferSelect;
+
+export const driverAssignments = pgTable(
+  'driver_assignments',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    bookingId: uuid('booking_id')
+      .notNull()
+      .references(() => bookings.id, { onDelete: 'restrict' }),
+    vendorId: uuid('vendor_id')
+      .notNull()
+      .references(() => vendors.id, { onDelete: 'restrict' }),
+    driverId: uuid('driver_id')
+      .notNull()
+      .references(() => drivers.id, { onDelete: 'restrict' }),
+    vehicleId: uuid('vehicle_id')
+      .notNull()
+      .references(() => vehicles.id, { onDelete: 'restrict' }),
+    /** `active` until replaced, released or the booking is cancelled. */
+    isActive: boolean('is_active').notNull().default(true),
+    assignedAt: timestamp('assigned_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    assignedBy: uuid('assigned_by').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    endedAt: timestamp('ended_at', { withTimezone: true }),
+    endReason: text('end_reason'),
+  },
+  (t) => [
+    uniqueIndex('driver_assignments_one_active')
+      .on(t.bookingId)
+      .where(sql`${t.isActive}`),
+    index('driver_assignments_driver_idx').on(t.driverId, t.isActive),
+    index('driver_assignments_vehicle_idx').on(t.vehicleId, t.isActive),
+  ],
+);

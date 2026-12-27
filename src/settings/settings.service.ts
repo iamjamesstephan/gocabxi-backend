@@ -15,6 +15,8 @@ export const SETTING_DEFAULTS = {
   /** Night charge window, IST, HH:MM; may cross midnight. */
   'pricing.night_start': '22:00',
   'pricing.night_end': '06:00',
+  /** Minutes a vendor has to accept or reject a booking offer (SRS BKG-007). */
+  'dispatch.vendor_response_minutes': 15,
 } as const;
 
 type SettingKey = keyof typeof SETTING_DEFAULTS;
@@ -30,6 +32,7 @@ export interface SettingsView {
   gstRatePercent: number;
   nightStart: string;
   nightEnd: string;
+  vendorResponseMinutes: number;
 }
 
 /** Adds settings that don't exist yet; never overwrites what Super Admin set. */
@@ -63,7 +66,12 @@ export class SettingsService {
       gstRatePercent: bpToPercent(d.taxRateBp),
       nightStart: d.nightStart,
       nightEnd: d.nightEnd,
+      vendorResponseMinutes: await this.vendorResponseMinutes(),
     };
+  }
+
+  async vendorResponseMinutes(): Promise<number> {
+    return (await this.read())['dispatch.vendor_response_minutes'];
   }
 
   /** Changes settings and records the change in the audit log. */
@@ -80,6 +88,10 @@ export class SettingsService {
     }
     if (changes.nightEnd !== undefined) {
       updates['pricing.night_end'] = changes.nightEnd;
+    }
+    if (changes.vendorResponseMinutes !== undefined) {
+      updates['dispatch.vendor_response_minutes'] =
+        changes.vendorResponseMinutes;
     }
     const keys = Object.keys(updates) as SettingKey[];
     if (keys.length === 0) return this.view();
@@ -122,6 +134,7 @@ export class SettingsService {
       'pricing.gst_rate_bp': number;
       'pricing.night_start': string;
       'pricing.night_end': string;
+      'dispatch.vendor_response_minutes': number;
     };
   }
 }

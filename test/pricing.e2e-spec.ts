@@ -320,6 +320,7 @@ describe('Pricing (e2e)', () => {
         gstRatePercent: 5,
         nightStart: '22:00',
         nightEnd: '06:00',
+        vendorResponseMinutes: 15,
       });
     });
 

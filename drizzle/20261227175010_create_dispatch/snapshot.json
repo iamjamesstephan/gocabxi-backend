@@ -1,0 +1,1117 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "3cbab0c8-b51f-4e7d-bdd7-f3f2544d33f6",
+  "prevIds": [
+    "6c5188b4-72f2-4e65-98af-dba455d8a8ce"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "offer_status"
+      ],
+      "writes": [
+        "s|enum|public.offer_status",
+        "n|enum|public.offer_status",
+        "e|enum|public.offer_status",
+        "n|type|public.offer_status"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "booking_offers"
+      ],
+      "writes": [
+        "s|tbl|public.booking_offers",
+        "n|tbl|public.booking_offers",
+        "e|tbl|public.booking_offers",
+        "n|rel|public.booking_offers",
+        "n|type|public.booking_offers",
+        "n|rel|public.booking_offers_pkey"
+      ],
+      "reads": [
+        "n|sch|public",
+        "n|enum|public.offer_status"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "driver_assignments"
+      ],
+      "writes": [
+        "s|tbl|public.driver_assignments",
+        "n|tbl|public.driver_assignments",
+        "e|tbl|public.driver_assignments",
+        "n|rel|public.driver_assignments",
+        "n|type|public.driver_assignments",
+        "n|rel|public.driver_assignments_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "booking_offers",
+        "booking_offers_one_open"
+      ],
+      "writes": [
+        "s|idx|public.booking_offers_one_open",
+        "n|idx|public.booking_offers_one_open",
+        "e|idx|public.booking_offers_one_open",
+        "n|rel|public.booking_offers_one_open"
+      ],
+      "reads": [
+        "n|tbl|public.booking_offers",
+        "n|sch|public",
+        "n|col|public.booking_offers.booking_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "booking_offers",
+        "booking_offers_vendor_idx"
+      ],
+      "writes": [
+        "s|idx|public.booking_offers_vendor_idx",
+        "n|idx|public.booking_offers_vendor_idx",
+        "e|idx|public.booking_offers_vendor_idx",
+        "n|rel|public.booking_offers_vendor_idx"
+      ],
+      "reads": [
+        "n|tbl|public.booking_offers",
+        "n|sch|public",
+        "n|col|public.booking_offers.vendor_id",
+        "n|col|public.booking_offers.status"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "booking_offers",
+        "booking_offers_due_idx"
+      ],
+      "writes": [
+        "s|idx|public.booking_offers_due_idx",
+        "n|idx|public.booking_offers_due_idx",
+        "e|idx|public.booking_offers_due_idx",
+        "n|rel|public.booking_offers_due_idx"
+      ],
+      "reads": [
+        "n|tbl|public.booking_offers",
+        "n|sch|public",
+        "n|col|public.booking_offers.respond_by"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "driver_assignments",
+        "driver_assignments_one_active"
+      ],
+      "writes": [
+        "s|idx|public.driver_assignments_one_active",
+        "n|idx|public.driver_assignments_one_active",
+        "e|idx|public.driver_assignments_one_active",
+        "n|rel|public.driver_assignments_one_active"
+      ],
+      "reads": [
+        "n|tbl|public.driver_assignments",
+        "n|sch|public",
+        "n|col|public.driver_assignments.booking_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "driver_assignments",
+        "driver_assignments_driver_idx"
+      ],
+      "writes": [
+        "s|idx|public.driver_assignments_driver_idx",
+        "n|idx|public.driver_assignments_driver_idx",
+        "e|idx|public.driver_assignments_driver_idx",
+        "n|rel|public.driver_assignments_driver_idx"
+      ],
+      "reads": [
+        "n|tbl|public.driver_assignments",
+        "n|sch|public",
+        "n|col|public.driver_assignments.driver_id",
+        "n|col|public.driver_assignments.is_active"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "driver_assignments",
+        "driver_assignments_vehicle_idx"
+      ],
+      "writes": [
+        "s|idx|public.driver_assignments_vehicle_idx",
+        "n|idx|public.driver_assignments_vehicle_idx",
+        "e|idx|public.driver_assignments_vehicle_idx",
+        "n|rel|public.driver_assignments_vehicle_idx"
+      ],
+      "reads": [
+        "n|tbl|public.driver_assignments",
+        "n|sch|public",
+        "n|col|public.driver_assignments.vehicle_id",
+        "n|col|public.driver_assignments.is_active"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "booking_offers"
+      ],
+      "writes": [
+        "s|fk|public.booking_offers.booking_offers_booking_id_bookings_id_fkey",
+        "n|fk|public.booking_offers.booking_offers_booking_id_bookings_id_fkey",
+        "e|fk|public.booking_offers.booking_offers_booking_id_bookings_id_fkey",
+        "n|con|public.booking_offers.booking_offers_booking_id_bookings_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.booking_offers",
+        "n|sch|public",
+        "n|tbl|public.bookings",
+        "n|sch|public",
+        "n|col|public.booking_offers.booking_id",
+        "n|col|public.bookings.id",
+        "e|uniqueness|public.bookings.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "booking_offers"
+      ],
+      "writes": [
+        "s|fk|public.booking_offers.booking_offers_vendor_id_vendors_id_fkey",
+        "n|fk|public.booking_offers.booking_offers_vendor_id_vendors_id_fkey",
+        "e|fk|public.booking_offers.booking_offers_vendor_id_vendors_id_fkey",
+        "n|con|public.booking_offers.booking_offers_vendor_id_vendors_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.booking_offers",
+        "n|sch|public",
+        "n|tbl|public.vendors",
+        "n|sch|public",
+        "n|col|public.booking_offers.vendor_id",
+        "n|col|public.vendors.id",
+        "e|uniqueness|public.vendors.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "booking_offers"
+      ],
+      "writes": [
+        "s|fk|public.booking_offers.booking_offers_offered_by_users_id_fkey",
+        "n|fk|public.booking_offers.booking_offers_offered_by_users_id_fkey",
+        "e|fk|public.booking_offers.booking_offers_offered_by_users_id_fkey",
+        "n|con|public.booking_offers.booking_offers_offered_by_users_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.booking_offers",
+        "n|sch|public",
+        "n|tbl|public.users",
+        "n|sch|public",
+        "n|col|public.booking_offers.offered_by",
+        "n|col|public.users.id",
+        "e|uniqueness|public.users.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "booking_offers"
+      ],
+      "writes": [
+        "s|fk|public.booking_offers.booking_offers_responded_by_users_id_fkey",
+        "n|fk|public.booking_offers.booking_offers_responded_by_users_id_fkey",
+        "e|fk|public.booking_offers.booking_offers_responded_by_users_id_fkey",
+        "n|con|public.booking_offers.booking_offers_responded_by_users_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.booking_offers",
+        "n|sch|public",
+        "n|tbl|public.users",
+        "n|sch|public",
+        "n|col|public.booking_offers.responded_by",
+        "n|col|public.users.id",
+        "e|uniqueness|public.users.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "driver_assignments"
+      ],
+      "writes": [
+        "s|fk|public.driver_assignments.driver_assignments_booking_id_bookings_id_fkey",
+        "n|fk|public.driver_assignments.driver_assignments_booking_id_bookings_id_fkey",
+        "e|fk|public.driver_assignments.driver_assignments_booking_id_bookings_id_fkey",
+        "n|con|public.driver_assignments.driver_assignments_booking_id_bookings_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.driver_assignments",
+        "n|sch|public",
+        "n|tbl|public.bookings",
+        "n|sch|public",
+        "n|col|public.driver_assignments.booking_id",
+        "n|col|public.bookings.id",
+        "e|uniqueness|public.bookings.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "driver_assignments"
+      ],
+      "writes": [
+        "s|fk|public.driver_assignments.driver_assignments_vendor_id_vendors_id_fkey",
+        "n|fk|public.driver_assignments.driver_assignments_vendor_id_vendors_id_fkey",
+        "e|fk|public.driver_assignments.driver_assignments_vendor_id_vendors_id_fkey",
+        "n|con|public.driver_assignments.driver_assignments_vendor_id_vendors_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.driver_assignments",
+        "n|sch|public",
+        "n|tbl|public.vendors",
+        "n|sch|public",
+        "n|col|public.driver_assignments.vendor_id",
+        "n|col|public.vendors.id",
+        "e|uniqueness|public.vendors.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "driver_assignments"
+      ],
+      "writes": [
+        "s|fk|public.driver_assignments.driver_assignments_driver_id_drivers_id_fkey",
+        "n|fk|public.driver_assignments.driver_assignments_driver_id_drivers_id_fkey",
+        "e|fk|public.driver_assignments.driver_assignments_driver_id_drivers_id_fkey",
+        "n|con|public.driver_assignments.driver_assignments_driver_id_drivers_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.driver_assignments",
+        "n|sch|public",
+        "n|tbl|public.drivers",
+        "n|sch|public",
+        "n|col|public.driver_assignments.driver_id",
+        "n|col|public.drivers.id",
+        "e|uniqueness|public.drivers.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "driver_assignments"
+      ],
+      "writes": [
+        "s|fk|public.driver_assignments.driver_assignments_vehicle_id_vehicles_id_fkey",
+        "n|fk|public.driver_assignments.driver_assignments_vehicle_id_vehicles_id_fkey",
+        "e|fk|public.driver_assignments.driver_assignments_vehicle_id_vehicles_id_fkey",
+        "n|con|public.driver_assignments.driver_assignments_vehicle_id_vehicles_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.driver_assignments",
+        "n|sch|public",
+        "n|tbl|public.vehicles",
+        "n|sch|public",
+        "n|col|public.driver_assignments.vehicle_id",
+        "n|col|public.vehicles.id",
+        "e|uniqueness|public.vehicles.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "driver_assignments"
+      ],
+      "writes": [
+        "s|fk|public.driver_assignments.driver_assignments_assigned_by_users_id_fkey",
+        "n|fk|public.driver_assignments.driver_assignments_assigned_by_users_id_fkey",
+        "e|fk|public.driver_assignments.driver_assignments_assigned_by_users_id_fkey",
+        "n|con|public.driver_assignments.driver_assignments_assigned_by_users_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.driver_assignments",
+        "n|sch|public",
+        "n|tbl|public.users",
+        "n|sch|public",
+        "n|col|public.driver_assignments.assigned_by",
+        "n|col|public.users.id",
+        "e|uniqueness|public.users.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "booking_offers",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "driver_assignments",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "offer_status",
+        "values": [
+          "offered",
+          "accepted",
+          "rejected",
+          "expired",
+          "withdrawn"
+        ],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "booking_offers",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "booking_offers",
+        "name": "booking_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "booking_offers",
+        "name": "vendor_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "booking_offers",
+        "name": "status",
+        "type": "offer_status",
+        "typeSchema": "public",
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'offered'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "booking_offers",
+        "name": "offered_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "booking_offers",
+        "name": "respond_by",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "booking_offers",
+        "name": "responded_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "booking_offers",
+        "name": "offered_by",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "booking_offers",
+        "name": "responded_by",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "booking_offers",
+        "name": "reason",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "driver_assignments",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "driver_assignments",
+        "name": "booking_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "driver_assignments",
+        "name": "vendor_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "driver_assignments",
+        "name": "driver_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "driver_assignments",
+        "name": "vehicle_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "driver_assignments",
+        "name": "is_active",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "true",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "driver_assignments",
+        "name": "assigned_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "driver_assignments",
+        "name": "assigned_by",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "driver_assignments",
+        "name": "ended_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "driver_assignments",
+        "name": "end_reason",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "booking_offers",
+        "name": "booking_offers_one_open",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "booking_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": "\"status\" in ('offered', 'accepted')",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "booking_offers",
+        "name": "booking_offers_vendor_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "vendor_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "status",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "booking_offers",
+        "name": "booking_offers_due_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "respond_by",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "\"status\" = 'offered'",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "driver_assignments",
+        "name": "driver_assignments_one_active",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "booking_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": "\"is_active\"",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "driver_assignments",
+        "name": "driver_assignments_driver_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "driver_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "is_active",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "driver_assignments",
+        "name": "driver_assignments_vehicle_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "vehicle_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "is_active",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "booking_offers",
+        "name": "booking_offers_booking_id_bookings_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "booking_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "bookings",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "RESTRICT",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "booking_offers",
+        "name": "booking_offers_vendor_id_vendors_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "vendor_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "vendors",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "RESTRICT",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "booking_offers",
+        "name": "booking_offers_offered_by_users_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "offered_by"
+        ],
+        "schemaTo": "public",
+        "tableTo": "users",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "booking_offers",
+        "name": "booking_offers_responded_by_users_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "responded_by"
+        ],
+        "schemaTo": "public",
+        "tableTo": "users",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "driver_assignments",
+        "name": "driver_assignments_booking_id_bookings_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "booking_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "bookings",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "RESTRICT",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "driver_assignments",
+        "name": "driver_assignments_vendor_id_vendors_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "vendor_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "vendors",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "RESTRICT",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "driver_assignments",
+        "name": "driver_assignments_driver_id_drivers_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "driver_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "drivers",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "RESTRICT",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "driver_assignments",
+        "name": "driver_assignments_vehicle_id_vehicles_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "vehicle_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "vehicles",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "RESTRICT",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "driver_assignments",
+        "name": "driver_assignments_assigned_by_users_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "assigned_by"
+        ],
+        "schemaTo": "public",
+        "tableTo": "users",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "booking_offers",
+        "name": "booking_offers_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "driver_assignments",
+        "name": "driver_assignments_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    }
+  ]
+}

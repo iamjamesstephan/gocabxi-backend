@@ -18,6 +18,7 @@ import { SettingsModule } from './settings/settings.module.js';
 import { SmsModule } from './sms/sms.module.js';
 import { VendorsModule } from './vendors/vendors.module.js';
 import { FleetModule } from './fleet/fleet.module.js';
+import { DispatchModule } from './dispatch/dispatch.module.js';
 
 @Module({
   imports: [
@@ -38,6 +39,7 @@ import { FleetModule } from './fleet/fleet.module.js';
     CancellationModule,
     VendorsModule,
     FleetModule,
+    DispatchModule,
     PaymentsModule,
   ],
   controllers: [HealthController],

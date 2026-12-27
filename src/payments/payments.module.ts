@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { BookingsModule } from '../bookings/bookings.module.js';
+import { DispatchModule } from '../dispatch/dispatch.module.js';
 import { RefundsModule } from '../refunds/refunds.module.js';
 import {
   AdminPaymentsController,
@@ -10,7 +11,7 @@ import { PaymentsService } from './payments.service.js';
 import { RazorpayModule } from './razorpay.module.js';
 
 @Module({
-  imports: [BookingsModule, RefundsModule, RazorpayModule],
+  imports: [BookingsModule, RefundsModule, RazorpayModule, DispatchModule],
   controllers: [
     PaymentsController,
     RazorpayWebhookController,

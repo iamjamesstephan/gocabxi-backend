@@ -1,7 +1,14 @@
 import { CurrentUser } from '@nestjs/authentication';
 import { Body, Controller, Get, Patch } from '@nestjs/common';
 import { ApiBearerAuth, ApiPropertyOptional, ApiTags } from '@nestjs/swagger';
-import { IsNumber, IsOptional, Matches, Max, Min } from 'class-validator';
+import {
+  IsInt,
+  IsNumber,
+  IsOptional,
+  Matches,
+  Max,
+  Min,
+} from 'class-validator';
 import { RequirePermission } from '../access/permission.policy.js';
 import type { AuthUser } from '../auth/auth-user.js';
 import { SettingsService } from './settings.service.js';
@@ -35,6 +42,16 @@ export class UpdateSettingsDto {
   @IsOptional()
   @Matches(HHMM, { message: 'nightEnd must be HH:MM' })
   nightEnd?: string;
+
+  @ApiPropertyOptional({
+    example: 15,
+    description: 'Minutes a vendor has to accept or reject a booking offer',
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(2)
+  @Max(240)
+  vendorResponseMinutes?: number;
 }
 
 /** Platform settings (Super Admin UI §28). */

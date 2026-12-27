@@ -312,17 +312,22 @@ describe('Bookings (e2e)', () => {
     });
 
     it('move a booking along the lifecycle, with history and audit', async () => {
-      for (const status of [
-        'payment_confirmed',
-        'confirmed',
-        'vendor_offered',
-      ]) {
+      for (const status of ['payment_confirmed', 'confirmed']) {
         await http()
           .post(`/api/v1/admin/bookings/${reference}/status`)
           .set(auth(ops))
           .send({ status })
           .expect(200);
       }
+      // Offering and assigning go through dispatch, not this endpoint.
+      const dispatch = await http()
+        .post(`/api/v1/admin/bookings/${reference}/status`)
+        .set(auth(ops))
+        .send({ status: 'vendor_offered' })
+        .expect(409);
+      expect(dispatch.body.message).toBe(
+        'Use the dispatch endpoints to offer, assign or take back a booking',
+      );
       // Skipping a step is refused.
       const skip = await http()
         .post(`/api/v1/admin/bookings/${reference}/status`)
@@ -330,40 +335,28 @@ describe('Bookings (e2e)', () => {
         .send({ status: 'trip_started' })
         .expect(409);
       expect(skip.body.message).toBe(
-        'A booking that is vendor_offered cannot become trip_started',
+        'A booking that is confirmed cannot become trip_started',
       );
-      // Going back needs a reason.
-      await http()
-        .post(`/api/v1/admin/bookings/${reference}/status`)
+      const view = await http()
+        .get(`/api/v1/admin/bookings/${reference}`)
         .set(auth(ops))
-        .send({ status: 'confirmed' })
-        .expect(400);
-      const back = await http()
-        .post(`/api/v1/admin/bookings/${reference}/status`)
-        .set(auth(ops))
-        .send({ status: 'confirmed', reason: 'Vendor did not respond' })
         .expect(200);
-      expect(back.body.history.map((h: any) => h.to)).toEqual([
+      expect(view.body.history.map((h: any) => h.to)).toEqual([
         'pending_payment',
         'payment_confirmed',
         'confirmed',
-        'vendor_offered',
-        'confirmed',
       ]);
-      expect(back.body.history[0]).toMatchObject({
+      expect(view.body.history[0]).toMatchObject({
         from: null,
         actorType: 'customer',
       });
-      expect(back.body.history[4]).toMatchObject({
-        actorType: 'staff',
-        reason: 'Vendor did not respond',
-      });
+      expect(view.body.history[2]).toMatchObject({ actorType: 'staff' });
 
       const audits = await db
         .select()
         .from(auditLogs)
         .where(eq(auditLogs.action, 'bookings.edit'));
-      expect(audits.length).toBeGreaterThanOrEqual(4);
+      expect(audits.length).toBeGreaterThanOrEqual(2);
     });
 
     it('need a reason to cancel', async () => {
