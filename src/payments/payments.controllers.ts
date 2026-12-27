@@ -25,6 +25,7 @@ import type { Request } from 'express';
 import { RequirePermission } from '../access/permission.policy.js';
 import type { AuthUser } from '../auth/auth-user.js';
 import { PaymentsService } from './payments.service.js';
+import { Limits } from '../security/limits.js';
 
 const STATUSES = [
   'initiated',
@@ -64,6 +65,7 @@ export class PaymentsController {
   constructor(private readonly payments: PaymentsService) {}
 
   /** Creates (or reuses) a Razorpay order for the booking; returns Checkout options. */
+  @Limits.payment()
   @Post('bookings/:reference/payments')
   start(@CurrentUser() user: AuthUser, @Param('reference') reference: string) {
     return this.payments.start(user, reference.toUpperCase());
@@ -75,6 +77,7 @@ export class PaymentsController {
   }
 
   /** Send Checkout's success response here; the booking is confirmed if it verifies. */
+  @Limits.payment()
   @Post('payments/verify')
   @HttpCode(200)
   verify(@CurrentUser() user: AuthUser, @Body() body: VerifyPaymentDto) {
@@ -88,6 +91,7 @@ export class PaymentsController {
 
 /** Razorpay → server. Public; trusted only with a valid X-Razorpay-Signature. */
 @Public()
+@Limits.none()
 @Controller({ path: 'payments/razorpay', version: '1' })
 export class RazorpayWebhookController {
   constructor(private readonly payments: PaymentsService) {}

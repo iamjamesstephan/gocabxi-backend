@@ -33,6 +33,7 @@ import {
   OtpRateLimitError,
   OtpService,
 } from './otp.service.js';
+import { Limits } from '../security/limits.js';
 
 /**
  * Mobile OTP sign-in for customers, drivers and vendor users. Platform staff
@@ -103,6 +104,7 @@ export class OtpController {
    * Checks the code and signs in. A number with no account becomes a new
    * customer (`isNewUser: true`); `fullName` is used for that account.
    */
+  @Limits.signIn()
   @Post('verify')
   @HttpCode(200)
   @ApiOkResponse({ description: 'Access token, refresh token and the user' })

@@ -29,6 +29,7 @@ import { LoginDto, RefreshTokenDto } from './auth.dto.js';
 import { clientInfo } from './client-info.js';
 import { CredentialsService } from './credentials.service.js';
 import { LoginThrottleService } from './login-throttle.service.js';
+import { Limits } from '../security/limits.js';
 
 /** For logs: mobile numbers and the local part of emails are masked. */
 function maskIdentifier(identifier: string): string {
@@ -53,6 +54,7 @@ export class AuthController {
 
   /** Staff sign-in with email or mobile number and password. */
   @Public()
+  @Limits.signIn()
   @Post('login')
   @HttpCode(200)
   @ApiOkResponse({ description: 'Access token, refresh token and the user' })
@@ -111,6 +113,7 @@ export class AuthController {
 
   /** Exchanges a refresh token for a new pair. Each refresh token works once. */
   @Public()
+  @Limits.refresh()
   @Post('refresh')
   @HttpCode(200)
   @ApiOkResponse({ description: 'A new access token and refresh token' })

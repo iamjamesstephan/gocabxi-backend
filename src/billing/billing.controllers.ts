@@ -94,6 +94,11 @@ export class CustomerBillingController {
   @Get('invoice.html')
   @Header('Content-Type', 'text/html; charset=utf-8')
   @Header('Cache-Control', 'no-store')
+  // Only its own inline styles; no scripts, frames or outside requests.
+  @Header(
+    'Content-Security-Policy',
+    "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'",
+  )
   async invoiceHtml(
     @CurrentUser() user: AuthUser,
     @Param('reference') reference: string,

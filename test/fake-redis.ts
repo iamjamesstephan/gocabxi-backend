@@ -25,7 +25,7 @@ export class FakeRedis {
   ) {
     if (flag === 'NX' && this.alive(key)) return null;
     this.values.set(key, value);
-    if (mode === 'EX' && seconds) this.expire(key, seconds);
+    if (mode === 'EX' && seconds) await this.expire(key, seconds);
     else this.expiries.delete(key);
     return 'OK';
   }

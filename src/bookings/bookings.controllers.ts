@@ -37,6 +37,7 @@ import {
   type BookingFilter,
   type CancellationChargeMode,
 } from './bookings.service.js';
+import { Limits } from '../security/limits.js';
 
 const FILTERS = ['upcoming', 'completed', 'cancelled'];
 
@@ -49,6 +50,7 @@ export class BookingsController {
   constructor(private readonly bookings: BookingsService) {}
 
   /** Books a quote option. Status starts at `pending_payment`. */
+  @Limits.booking()
   @Post()
   @ApiHeader({
     name: 'Idempotency-Key',
@@ -111,6 +113,7 @@ export class BookingsController {
   }
 
   /** Cancels before the trip starts; a paid booking is refunded less the policy charge. */
+  @Limits.booking()
   @Post(':reference/cancel')
   @HttpCode(200)
   @ApiNotFoundResponse()

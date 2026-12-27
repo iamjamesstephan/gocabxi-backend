@@ -439,6 +439,45 @@ Also `GET /api/v1/admin/settlements`, `/admin/settlements/{ref}`, `/admin/vendor
 (account number masked). Money is moved outside the system (bank transfer); RazorpayX payouts can come
 later.
 
+### Errors, limits and checks
+
+**Error codes.** Every error response has a stable `code` next to the message:
+
+```json
+{ "statusCode": 409, "message": "This booking is not awaiting payment", "code": "BOOKING_NOT_AWAITING_PAYMENT" }
+```
+
+Apps should react to `code`, not to the wording. Validation errors have `code: VALIDATION_FAILED` and a
+list in `message`; otherwise the code falls back to the status (`UNAUTHORIZED`, `FORBIDDEN`,
+`NOT_FOUND`, `CONFLICT`, `TOO_MANY_REQUESTS`, `INTERNAL_ERROR`…). The full list is in
+`src/common/error-codes.ts`; a unit test fails if a new error message has no code.
+
+**Rate limits** per client IP (from `CF-Connecting-IP`), counted in Redis:
+
+| Endpoint | Per minute |
+|---|---|
+| Any endpoint | 300 |
+| `POST /auth/login`, `POST /auth/otp/verify` | 10 |
+| `POST /auth/refresh` | 30 |
+| `POST /bookings`, `POST /bookings/{ref}/cancel` | 10 |
+| `POST /bookings/{ref}/payments`, `POST /payments/verify` | 20 |
+| Razorpay webhook, health checks | not limited |
+
+Over the limit: `429` with `code: RATE_LIMITED` and `Retry-After` (seconds). These come on top of the
+existing OTP, failed sign-in and quote limits.
+
+**Startup check.** The app refuses to start, listing what to fix (never the values), if a setting is
+malformed (port, true/false, `DB_POOL_MAX`), half-set (Razorpay key without secret, SMS key without
+sender/entity/template), or `JWT_SECRET` is under 32 bytes. With `APP_ENV=production` (set at go-live; not `NODE_ENV`, which would break the Cloudways build) it also requires
+`JWT_SECRET`, the database, `REDIS_HOST` and the SMS settings, and refuses `SMS_PROVIDER=log`,
+`RATE_LIMIT_ENABLED=false` and the test checkout with live Razorpay keys.
+
+**Security headers** (helmet): HSTS, `X-Content-Type-Options: nosniff`, `X-Frame-Options`, referrer
+policy; no `X-Powered-By`. The invoice page has its own strict Content-Security-Policy.
+
+**CI.** `.github/workflows/ci.yml` runs type check, lint, unit and e2e tests and the build on every push
+to `main` and on pull requests (no secrets needed). Results are in the repository's **Actions** tab.
+
 ### Test checkout page
 
 With `TEST_CHECKOUT_ENABLED=true`, `GET /test-checkout` serves `tools/test-checkout.html`: OTP sign-in →

@@ -11,6 +11,7 @@ import { sql } from 'drizzle-orm';
 import type { Redis } from 'ioredis';
 import type { Database } from '../database/database.module.js';
 import { REDIS } from '../redis/redis.module.js';
+import { Limits } from '../security/limits.js';
 
 type Status = 'up' | 'down';
 
@@ -25,6 +26,7 @@ function withTimeout<T>(promise: Promise<T>, ms = 3000): Promise<T> {
 
 @Public()
 @ApiTags('health')
+@Limits.none()
 @Controller({ path: 'health', version: '1' })
 export class HealthController {
   constructor(
