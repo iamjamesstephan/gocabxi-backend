@@ -7,7 +7,7 @@ export class PaymentsNotConfiguredError extends Error {
     super('Payments are not configured');
   }
 }
- 
+
 export class GatewayError extends Error {}
 
 /** Constant-time comparison of two hex HMACs. */
@@ -119,4 +119,75 @@ export class RazorpayClient {
     }
     return body;
   }
+
+  /**
+   * Refunds part or all of a captured payment
+   * (POST /v1/payments/:id/refund). `notes.refund_id` carries our refund id,
+   * so a retry can find a refund that was made but whose answer was lost.
+   */
+  async createRefund(input: {
+    gatewayPaymentId: string;
+    amountPaise: number;
+    notes: Record<string, string>;
+  }): Promise<RazorpayRefund> {
+    const body = await this.request<RazorpayRefund>(
+      'POST',
+      `/payments/${encodeURIComponent(input.gatewayPaymentId)}/refund`,
+      { amount: input.amountPaise, speed: 'normal', notes: input.notes },
+    );
+    if (!body.id) throw new GatewayError('Refund response without an id');
+    return body;
+  }
+
+  /** Refunds already made on a payment (GET /v1/payments/:id/refunds). */
+  async listRefunds(gatewayPaymentId: string): Promise<RazorpayRefund[]> {
+    const body = await this.request<{ items?: RazorpayRefund[] }>(
+      'GET',
+      `/payments/${encodeURIComponent(gatewayPaymentId)}/refunds`,
+    );
+    return body.items ?? [];
+  }
+
+  private async request<T>(
+    method: 'GET' | 'POST',
+    path: string,
+    payload?: object,
+  ): Promise<T> {
+    const auth = Buffer.from(`${this.keyId()}:${this.keySecret()}`).toString(
+      'base64',
+    );
+    let res: Response;
+    try {
+      res = await fetch(`https://api.razorpay.com/v1${path}`, {
+        method,
+        headers: {
+          Authorization: `Basic ${auth}`,
+          ...(payload ? { 'Content-Type': 'application/json' } : {}),
+        },
+        body: payload ? JSON.stringify(payload) : undefined,
+        signal: AbortSignal.timeout(10_000),
+      });
+    } catch (error) {
+      throw new GatewayError(
+        `Razorpay unreachable: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+    const body = (await res.json().catch(() => ({}))) as T & {
+      error?: { description?: string };
+    };
+    if (!res.ok) {
+      const reason = body.error?.description ?? `HTTP ${res.status}`;
+      this.logger.error(`${method} ${path.split('/')[1]} failed: ${reason}`);
+      throw new GatewayError(reason);
+    }
+    return body;
+  }
+}
+
+export interface RazorpayRefund {
+  id: string;
+  payment_id: string;
+  amount: number;
+  status: 'pending' | 'processed' | 'failed';
+  notes?: Record<string, string>;
 }

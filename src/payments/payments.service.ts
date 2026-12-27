@@ -13,6 +13,7 @@ import type { PgAsyncDatabase } from 'drizzle-orm/pg-core';
 import { recordAudit } from '../audit/record-audit.js';
 import type { AuthUser } from '../auth/auth-user.js';
 import { BookingsService } from '../bookings/bookings.service.js';
+import { refundView, RefundsService } from '../refunds/refunds.service.js';
 import { toRupees } from '../common/money.js';
 import type { Database } from '../database/database.module.js';
 import {
@@ -28,6 +29,7 @@ import {
   isValidWebhookSignature,
   PaymentsNotConfiguredError,
   RazorpayClient,
+  type RazorpayRefund,
 } from './razorpay.client.js';
 
 type Tx = PgAsyncDatabase<any, any>;
@@ -66,6 +68,7 @@ export class PaymentsService {
     @InjectDrizzle() private readonly db: Database,
     private readonly razorpay: RazorpayClient,
     private readonly bookingsService: BookingsService,
+    private readonly refunds: RefundsService,
   ) {}
 
   /**
@@ -224,7 +227,10 @@ export class PaymentsService {
 
     const event = JSON.parse(rawBody.toString('utf8')) as {
       event?: string;
-      payload?: { payment?: { entity?: GatewayPayment } };
+      payload?: {
+        payment?: { entity?: GatewayPayment };
+        refund?: { entity?: RazorpayRefund };
+      };
     };
     const type = event.event ?? 'unknown';
     const entity = event.payload?.payment?.entity;
@@ -252,6 +258,11 @@ export class PaymentsService {
       .returning({ id: paymentEvents.id });
     if (inserted.length === 0) return { status: 'duplicate' };
 
+    if (type === 'refund.processed' || type === 'refund.failed') {
+      const refund = event.payload?.refund?.entity;
+      const known = refund && (await this.refunds.handleWebhookRefund(refund));
+      return { status: known ? 'processed' : 'ignored' };
+    }
     if (!payment || !entity) {
       this.logger.warn(`Webhook ${type} for an unknown order: ignored`);
       return { status: 'ignored' };
@@ -279,7 +290,13 @@ export class PaymentsService {
         ),
       )
       .orderBy(desc(payments.createdAt));
-    return rows.map((r) => paymentView(r.payment, reference));
+    const refunds = await this.refunds.forPayments(
+      rows.map((r) => r.payment.id),
+    );
+    return rows.map((r) => ({
+      ...paymentView(r.payment, reference),
+      refunds: (refunds.get(r.payment.id) ?? []).map((x) => refundView(x)),
+    }));
   }
 
   /** Staff view (Super Admin UI §16). */
@@ -315,13 +332,18 @@ export class PaymentsService {
     gateway: Partial<GatewayPayment> & { id: string },
     source: 'checkout' | 'webhook',
   ) {
-    await this.db.transaction(async (tx) => {
+    const refundId = await this.db.transaction(async (tx) => {
       const [payment] = await tx
         .select()
         .from(payments)
         .where(eq(payments.id, paymentId))
         .for('update');
-      if (!payment || payment.status === 'paid') return; // already done
+      if (
+        !payment ||
+        (payment.status !== 'initiated' && payment.status !== 'failed')
+      ) {
+        return null; // already done
+      }
 
       if (
         gateway.amount !== undefined &&
@@ -334,7 +356,7 @@ export class PaymentsService {
           expectedPaise: payment.amountPaise,
           gatewayPaise: gateway.amount,
         });
-        return;
+        return null;
       }
 
       await tx
@@ -372,8 +394,17 @@ export class PaymentsService {
           bookingStatus: before,
           gatewayPaymentId: gateway.id,
         });
+        return this.refunds.createPending(tx, {
+          bookingId: payment.bookingId,
+          paymentId: payment.id,
+          amountPaise: payment.amountPaise,
+          reason: `Paid after the booking was ${before}`,
+        });
       }
+      return null;
     });
+    // The gateway call happens after commit; a failure is kept for Finance to retry.
+    if (refundId) await this.refunds.process(refundId);
   }
 
   private async markFailed(paymentId: string, gateway: GatewayPayment) {

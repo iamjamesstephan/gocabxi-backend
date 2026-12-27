@@ -43,6 +43,17 @@ class FakeRazorpay {
   webhookSecret() {
     return WEBHOOK_SECRET;
   }
+  async createRefund(input: { gatewayPaymentId: string; amountPaise: number }) {
+    return {
+      id: `rfnd_${input.gatewayPaymentId}`,
+      payment_id: input.gatewayPaymentId,
+      amount: input.amountPaise,
+      status: 'processed' as const,
+    };
+  }
+  async listRefunds() {
+    return [];
+  }
   async createOrder(input: { amountPaise: number; receipt: string }) {
     this.orders++;
     return {

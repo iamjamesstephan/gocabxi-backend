@@ -107,4 +107,39 @@ describe('RazorpayClient', () => {
       PaymentsNotConfiguredError,
     );
   });
+
+  it('refunds a payment and lists its refunds', async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          id: 'rfnd_1',
+          payment_id: 'pay_1',
+          amount: 2_835_00,
+          status: 'processed',
+        }),
+      ),
+    );
+    const client = new RazorpayClient(config(keys));
+    const refund = await client.createRefund({
+      gatewayPaymentId: 'pay_1',
+      amountPaise: 283_500,
+      notes: { refund_id: 'r1' },
+    });
+    expect(refund.id).toBe('rfnd_1');
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe('https://api.razorpay.com/v1/payments/pay_1/refund');
+    expect(JSON.parse(init.body)).toEqual({
+      amount: 283_500,
+      speed: 'normal',
+      notes: { refund_id: 'r1' },
+    });
+
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ items: [{ id: 'rfnd_1' }] })),
+    );
+    expect(await client.listRefunds('pay_1')).toEqual([{ id: 'rfnd_1' }]);
+    expect(fetchMock.mock.calls[1][0]).toBe(
+      'https://api.razorpay.com/v1/payments/pay_1/refunds',
+    );
+  });
 });

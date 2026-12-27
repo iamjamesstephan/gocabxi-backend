@@ -662,6 +662,10 @@ export const bookings = pgTable(
     status: bookingStatus('status').notNull().default('pending_payment'),
     cancelledAt: timestamp('cancelled_at', { withTimezone: true }),
     cancelReason: text('cancel_reason'),
+    /** Kept from the amount paid when the booking was cancelled (paise). */
+    cancellationChargePaise: integer('cancellation_charge_paise'),
+    /** The policy that set the charge; no FK so the table can be declared later. */
+    cancellationPolicyId: uuid('cancellation_policy_id'),
     /** Client-chosen key: a retried request returns the same booking. */
     idempotencyKey: varchar('idempotency_key', { length: 100 }),
     ...timestamps,
@@ -769,3 +773,97 @@ export const paymentEvents = pgTable(
   },
   (t) => [index('payment_events_payment_idx').on(t.paymentId)],
 );
+
+// ---------------------------------------------------------------------------
+// Cancellation policies and refunds (SRS §20, BR-011; Super Admin UI §15, §17)
+// ---------------------------------------------------------------------------
+
+/**
+ * How much of the fare is kept when a paid booking is cancelled. `windows` is
+ * `[{ minHoursBefore, chargePercent, fixedChargePaise }]`: the first window
+ * (largest `minHoursBefore` first) that the cancellation falls in applies.
+ * The policy in effect at the time of cancellation is used (BR-011).
+ */
+export const cancellationPolicies = pgTable(
+  'cancellation_policies',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    name: varchar('name', { length: 150 }).notNull(),
+    /** Null = every service type without a policy of its own. */
+    serviceTypeId: uuid('service_type_id').references(() => serviceTypes.id, {
+      onDelete: 'restrict',
+    }),
+    windows: jsonb('windows').notNull(),
+    /** Charged when the customer doesn't turn up, or cancels after pickup time. */
+    noShowChargePercent: integer('no_show_charge_percent')
+      .notNull()
+      .default(100),
+    effectiveFrom: timestamp('effective_from', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    effectiveUntil: timestamp('effective_until', { withTimezone: true }),
+    isActive: boolean('is_active').notNull().default(true),
+    createdBy: uuid('created_by').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    ...timestamps,
+  },
+  (t) => [
+    index('cancellation_policies_lookup_idx').on(
+      t.serviceTypeId,
+      t.effectiveFrom,
+    ),
+    check(
+      'cancellation_policies_no_show_range',
+      sql`${t.noShowChargePercent} between 0 and 100`,
+    ),
+    check(
+      'cancellation_policies_effective_order',
+      sql`${t.effectiveUntil} is null or ${t.effectiveUntil} > ${t.effectiveFrom}`,
+    ),
+  ],
+);
+
+export type CancellationPolicy = typeof cancellationPolicies.$inferSelect;
+
+/**
+ * `pending`: created, or sent to the gateway and not yet confirmed
+ * (`gateway_refund_id` set once sent); `processed`: the gateway refunded it;
+ * `failed`: the gateway refused or could not be reached (Finance can retry).
+ */
+export const refundStatus = pgEnum('refund_status', [
+  'pending',
+  'processed',
+  'failed',
+]);
+
+export const refunds = pgTable(
+  'refunds',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    bookingId: uuid('booking_id')
+      .notNull()
+      .references(() => bookings.id, { onDelete: 'restrict' }),
+    paymentId: uuid('payment_id')
+      .notNull()
+      .references(() => payments.id, { onDelete: 'restrict' }),
+    amountPaise: integer('amount_paise').notNull(),
+    status: refundStatus('status').notNull().default('pending'),
+    gatewayRefundId: varchar('gateway_refund_id', { length: 64 }).unique(),
+    reason: text('reason').notNull(),
+    failureReason: text('failure_reason'),
+    attempts: integer('attempts').notNull().default(0),
+    requestedBy: uuid('requested_by').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    processedAt: timestamp('processed_at', { withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [
+    index('refunds_payment_idx').on(t.paymentId),
+    index('refunds_status_idx').on(t.status, t.createdAt),
+    check('refunds_amount_positive', sql`${t.amountPaise} > 0`),
+  ],
+);
+
+export type Refund = typeof refunds.$inferSelect;

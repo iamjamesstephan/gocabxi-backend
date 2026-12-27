@@ -8,17 +8,22 @@ import { InjectDrizzle } from '@nestjs/drizzle';
 import { and, asc, desc, eq, gte, inArray, lt, notInArray } from 'drizzle-orm';
 import type { PgAsyncDatabase } from 'drizzle-orm/pg-core';
 import { recordAudit } from '../audit/record-audit.js';
+import { cancellationCharge } from '../cancellation/cancellation-charge.js';
+import { CancellationPoliciesService } from '../cancellation/cancellation-policies.service.js';
+import { toRupees } from '../common/money.js';
 import type { AuthUser } from '../auth/auth-user.js';
 import type { Database } from '../database/database.module.js';
 import { isUniqueViolation } from '../database/pg-errors.js';
 import {
   bookings,
   bookingStatusHistory,
+  payments,
   quotes,
   serviceTypes,
   type Booking,
 } from '../database/schema.js';
 import { fareView } from '../pricing/pricing.service.js';
+import { RefundsService } from '../refunds/refunds.service.js';
 import type { QuoteOption } from '../quotes/quotes.service.js';
 import { normalizeEmail, normalizeMobile } from '../users/contact.js';
 import {
@@ -33,6 +38,8 @@ import type { CreateBookingDto } from './bookings.dto.js';
 type Tx = PgAsyncDatabase<any, any>;
 type ActorType = 'customer' | 'staff' | 'system';
 export type BookingFilter = 'upcoming' | 'completed' | 'cancelled';
+/** Staff cancellations: no charge (platform's side), the policy, or a no-show. */
+export type CancellationChargeMode = 'none' | 'policy' | 'no_show';
 
 /** What a booking stores about its fare (paise), from the quote option. */
 interface FareSnapshot {
@@ -49,7 +56,11 @@ const actorOf = (user: AuthUser) => ({
 
 @Injectable()
 export class BookingsService {
-  constructor(@InjectDrizzle() private readonly db: Database) {}
+  constructor(
+    @InjectDrizzle() private readonly db: Database,
+    private readonly policies: CancellationPoliciesService,
+    private readonly refunds: RefundsService,
+  ) {}
 
   /**
    * Books a quote option for the signed-in user. The fare is copied from the
@@ -220,16 +231,55 @@ export class BookingsService {
     return this.view(row.booking, row.serviceType);
   }
 
-  /** Customer cancellation before the trip starts (charges come with payments). */
+  /**
+   * What cancelling now would cost and refund (CUS-WEB-011: shown before the
+   * customer confirms). Nothing changes.
+   */
+  async cancellationQuote(userId: string, reference: string) {
+    const [booking] = await this.db
+      .select()
+      .from(bookings)
+      .where(
+        and(
+          eq(bookings.reference, reference),
+          eq(bookings.customerUserId, userId),
+        ),
+      );
+    if (!booking) throw new NotFoundException('Booking not found');
+    const cancellable = canTransition(booking.status, 'cancelled');
+    const terms = cancellable
+      ? await this.cancellationTerms(this.db, booking, 'policy', new Date())
+      : null;
+    return {
+      reference: booking.reference,
+      status: booking.status,
+      cancellable,
+      paid: toRupees(terms?.paidPaise ?? 0),
+      charge: toRupees(terms?.chargePaise ?? 0),
+      refund: toRupees(terms?.refundPaise ?? 0),
+      chargePercent: terms?.chargePercent ?? 0,
+      noShow: terms?.noShow ?? false,
+      hoursBeforePickup: terms
+        ? Math.round(terms.hoursBeforePickup * 10) / 10
+        : null,
+      policyId: terms?.policyId ?? null,
+    };
+  }
+
+  /**
+   * Customer cancellation before the trip starts. A paid booking keeps the
+   * charge of the policy in effect now (BR-011) and the rest is refunded.
+   */
   async cancelForCustomer(user: AuthUser, reference: string, reason?: string) {
-    await this.db.transaction(async (tx) => {
+    const refundId = await this.db.transaction(async (tx) => {
       const booking = await this.lock(tx, reference, user.id);
-      await this.transition(tx, booking, 'cancelled', {
+      return this.cancel(tx, booking, 'policy', {
         type: 'customer',
         user,
         reason: reason?.trim() || 'Cancelled by customer',
       });
     });
+    if (refundId) await this.refunds.process(refundId);
     return this.getForCustomer(user.id, reference);
   }
 
@@ -295,11 +345,21 @@ export class BookingsService {
     reference: string,
     to: BookingStatus,
     reason?: string,
+    chargeMode: CancellationChargeMode = 'none',
   ) {
-    await this.db.transaction(async (tx) => {
+    const refundId = await this.db.transaction(async (tx) => {
       const booking = await this.lock(tx, reference);
+      if (to === 'cancelled') {
+        return this.cancel(tx, booking, chargeMode, {
+          type: 'staff',
+          user,
+          reason,
+        });
+      }
       await this.transition(tx, booking, to, { type: 'staff', user, reason });
+      return null;
     });
+    if (refundId) await this.refunds.process(refundId);
     return this.getForStaff(reference);
   }
 
@@ -332,6 +392,88 @@ export class BookingsService {
   }
 
   // --- Helpers ---------------------------------------------------------------
+
+  /**
+   * The charge and refund for cancelling a locked booking at `at`. Only a paid
+   * booking is charged; unpaid ones cost nothing.
+   */
+  private async cancellationTerms(
+    tx: Tx,
+    booking: Booking,
+    mode: CancellationChargeMode,
+    at: Date,
+  ) {
+    const [paid] = await tx
+      .select()
+      .from(payments)
+      .where(
+        and(eq(payments.bookingId, booking.id), eq(payments.status, 'paid')),
+      )
+      .orderBy(desc(payments.paidAt))
+      .limit(1);
+    const paidPaise = paid?.amountPaise ?? 0;
+    const policy =
+      paid && mode !== 'none'
+        ? await this.policies.findApplicable(booking.serviceTypeId, at, tx)
+        : null;
+    const charge = policy
+      ? cancellationCharge(policy, {
+          totalPaise: paidPaise,
+          pickupAt: booking.pickupAt,
+          cancelledAt: at,
+          noShow: mode === 'no_show',
+        })
+      : null;
+    const chargePaise = charge?.chargePaise ?? 0;
+    return {
+      payment: paid ?? null,
+      paidPaise,
+      chargePaise,
+      refundPaise: paidPaise - chargePaise,
+      chargePercent: charge?.chargePercent ?? 0,
+      noShow: charge?.noShow ?? false,
+      hoursBeforePickup:
+        (booking.pickupAt.getTime() - at.getTime()) / 3_600_000,
+      policyId: policy?.id ?? null,
+    };
+  }
+
+  /**
+   * Cancels a locked booking, records the charge and creates the refund of the
+   * rest. Returns the refund id to send after commit (or null).
+   */
+  private async cancel(
+    tx: Tx,
+    booking: Booking,
+    mode: CancellationChargeMode,
+    actor: { type: ActorType; user?: AuthUser; reason?: string },
+  ): Promise<string | null> {
+    if (!canTransition(booking.status, 'cancelled')) {
+      throw new ConflictException(
+        `A booking that is ${booking.status} cannot become cancelled`,
+      );
+    }
+    const terms = await this.cancellationTerms(tx, booking, mode, new Date());
+    await this.transition(tx, booking, 'cancelled', actor);
+    await tx
+      .update(bookings)
+      .set({
+        cancellationChargePaise: terms.payment ? terms.chargePaise : null,
+        cancellationPolicyId: terms.policyId,
+      })
+      .where(eq(bookings.id, booking.id));
+    if (!terms.payment || terms.refundPaise <= 0) return null;
+    return this.refunds.createPending(tx, {
+      bookingId: booking.id,
+      paymentId: terms.payment.id,
+      amountPaise: terms.refundPaise,
+      reason:
+        terms.chargePaise > 0
+          ? `Cancellation refund (charge ${terms.chargePercent}%)`
+          : 'Cancellation refund',
+      requestedBy: actor.user?.id,
+    });
+  }
 
   /**
    * Moves a locked booking to `to` if the lifecycle allows it, records the
@@ -450,6 +592,10 @@ export class BookingsService {
       specialNotes: booking.specialNotes,
       fare: fareView(snapshot.fare),
       cancelledAt: booking.cancelledAt,
+      cancellationCharge:
+        booking.cancellationChargePaise === null
+          ? null
+          : toRupees(booking.cancellationChargePaise),
       cancelReason: booking.cancelReason,
       createdAt: booking.createdAt,
     };

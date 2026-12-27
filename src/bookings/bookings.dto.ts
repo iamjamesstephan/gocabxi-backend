@@ -64,6 +64,8 @@ export class CancelBookingDto {
   reason?: string;
 }
 
+export const CANCELLATION_CHARGE_MODES = ['none', 'policy', 'no_show'];
+
 export class ChangeBookingStatusDto {
   @ApiProperty({ enum: BOOKING_STATUSES })
   @IsIn(BOOKING_STATUSES)
@@ -76,4 +78,14 @@ export class ChangeBookingStatusDto {
   @IsString()
   @MaxLength(500)
   reason?: string;
+
+  @ApiPropertyOptional({
+    enum: CANCELLATION_CHARGE_MODES,
+    default: 'none',
+    description:
+      'When cancelling a paid booking: none = full refund (e.g. no vendor), policy = cancellation policy, no_show = no-show charge',
+  })
+  @IsOptional()
+  @IsIn(CANCELLATION_CHARGE_MODES)
+  cancellationCharge?: string;
 }

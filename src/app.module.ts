@@ -4,6 +4,7 @@ import { AccessModule } from './access/access.module.js';
 import { AuditModule } from './audit/audit.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { BookingsModule } from './bookings/bookings.module.js';
+import { CancellationModule } from './cancellation/cancellation.module.js';
 import { DatabaseModule } from './database/database.module.js';
 import { HealthController } from './health/health.controller.js';
 import { MasterDataModule } from './master-data/master-data.module.js';
@@ -32,6 +33,7 @@ import { SmsModule } from './sms/sms.module.js';
     PricingModule,
     QuotesModule,
     BookingsModule,
+    CancellationModule,
     PaymentsModule,
   ],
   controllers: [HealthController],

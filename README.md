@@ -252,12 +252,42 @@ reason to cancel or move back, and is audited.
    `order.paid` (confirm) and `payment.failed`. Confirms bookings even if the app never calls verify.
 
 - A webhook amount different from the order is not trusted (audit `payments.amount_mismatch`).
-- A payment for a booking already cancelled or paid is recorded and flagged for refund
-  (audit `payments.refund_needed`). Refunds come with cancellation policies.
+- A payment for a booking already cancelled or paid is recorded, flagged (audit
+  `payments.refund_needed`) and refunded in full automatically.
 - `GET /api/v1/bookings/{reference}/payments` (customer) and `GET /api/v1/admin/payments`
   (`payments.view`: Finance, Admin) list payments.
 - Settings: `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`. Without the keys,
   starting a payment answers 503; without the webhook secret, the webhook answers 503.
+
+### Cancellation and refunds
+
+`cancellation_policies` (SRS §20, BR-011; Super Admin UI §15): time windows before pickup with the share of
+the fare kept, plus a no-show charge. The policy **in effect when the booking is cancelled** applies; a
+service type's own policy beats the all-services default. A default is seeded on a fresh database
+(review it):
+
+| Cancelled | Charge |
+|---|---|
+| 24 h or more before pickup | 0% |
+| 2-24 h before | 25% |
+| under 2 h before | 50% |
+| after pickup time, or no-show | 100% |
+
+- `GET /api/v1/cancellation-policies?serviceType=` (public) shows the policies in effect.
+- Admin: `GET/POST/PATCH /api/v1/admin/cancellation-policies` (`master_data.*`); windows in hours and
+  percent, optional `fixedCharge` in rupees; a 0-hour window is required. Audited.
+- Customer: `GET /api/v1/bookings/{reference}/cancellation` previews paid, charge and refund;
+  `POST /api/v1/bookings/{reference}/cancel` applies them. Unpaid bookings are never charged.
+- Staff cancel (`POST /api/v1/admin/bookings/{reference}/status` with `status: cancelled`) takes
+  `cancellationCharge`: `none` (default, full refund, e.g. no vendor), `policy` or `no_show`.
+
+Refunds (`refunds` table) go back through Razorpay (POST /v1/payments/:id/refund), created in the
+cancellation's transaction and sent after it commits. Refund ids are sent in the refund notes, so a
+retry finds a refund whose answer was lost instead of refunding twice. Statuses: `pending` (sent, awaiting
+Razorpay), `processed`, `failed` (kept for Finance). The `refund.processed` / `refund.failed` webhooks
+update them; payments become `refunded` or `partially_refunded`. A payment that arrives after
+cancellation is refunded in full automatically. Finance: `GET /api/v1/admin/refunds?status=`
+(`refunds.view`) and `POST /api/v1/admin/refunds/{id}/retry` (`refunds.refund`).
 
 ### Test checkout page
 

@@ -32,7 +32,11 @@ import {
   ChangeBookingStatusDto,
   CreateBookingDto,
 } from './bookings.dto.js';
-import { BookingsService, type BookingFilter } from './bookings.service.js';
+import {
+  BookingsService,
+  type BookingFilter,
+  type CancellationChargeMode,
+} from './bookings.service.js';
 
 const FILTERS = ['upcoming', 'completed', 'cancelled'];
 
@@ -96,7 +100,17 @@ export class BookingsController {
     return this.bookings.getForCustomer(user.id, reference.toUpperCase());
   }
 
-  /** Cancels before the trip starts. Cancellation charges come with payments. */
+  /** What cancelling now would cost and refund; changes nothing. */
+  @Get(':reference/cancellation')
+  @ApiNotFoundResponse()
+  cancellationQuote(
+    @CurrentUser() user: AuthUser,
+    @Param('reference') reference: string,
+  ) {
+    return this.bookings.cancellationQuote(user.id, reference.toUpperCase());
+  }
+
+  /** Cancels before the trip starts; a paid booking is refunded less the policy charge. */
   @Post(':reference/cancel')
   @HttpCode(200)
   @ApiNotFoundResponse()
@@ -184,6 +198,7 @@ export class AdminBookingsController {
       reference.toUpperCase(),
       body.status as BookingStatus,
       body.reason,
+      body.cancellationCharge as CancellationChargeMode | undefined,
     );
   }
 }
