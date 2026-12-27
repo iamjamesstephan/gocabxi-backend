@@ -5,8 +5,10 @@ import {
   IsInt,
   IsNumber,
   IsOptional,
+  IsString,
   Matches,
   Max,
+  MaxLength,
   Min,
 } from 'class-validator';
 import { RequirePermission } from '../access/permission.policy.js';
@@ -52,6 +54,55 @@ export class UpdateSettingsDto {
   @Min(2)
   @Max(240)
   vendorResponseMinutes?: number;
+
+  @ApiPropertyOptional({
+    example: 5,
+    description: 'Km over the billable distance not charged as extra km',
+  })
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 1 })
+  @Min(0)
+  @Max(100)
+  extraKmToleranceKm?: number;
+
+  @ApiPropertyOptional({
+    example: 'GoCabxi Private Limited',
+    description: 'Invoicing company legal name',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  companyLegalName?: string;
+
+  @ApiPropertyOptional({ example: '33ABCDE1234F1Z5' })
+  @IsOptional()
+  @Matches(/^(\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z])?$/, {
+    message: 'companyGstin must be a 15-character GSTIN like 33ABCDE1234F1Z5',
+  })
+  companyGstin?: string;
+
+  @ApiPropertyOptional({ example: '12, Anna Salai, Chennai 600002' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  companyAddress?: string;
+
+  @ApiPropertyOptional({
+    example: 'Tamil Nadu',
+    description: 'State of the GSTIN; decides CGST+SGST or IGST',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  companyState?: string;
+
+  @ApiPropertyOptional({
+    example: '996412',
+    description: 'SAC printed on invoices',
+  })
+  @IsOptional()
+  @Matches(/^\d{4,8}$/, { message: 'companySac must be 4-8 digits' })
+  companySac?: string;
 }
 
 /** Platform settings (Super Admin UI §28). */

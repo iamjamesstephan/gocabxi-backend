@@ -20,6 +20,7 @@ import { VendorsModule } from './vendors/vendors.module.js';
 import { FleetModule } from './fleet/fleet.module.js';
 import { DispatchModule } from './dispatch/dispatch.module.js';
 import { TripsModule } from './trips/trips.module.js';
+import { BillingModule } from './billing/billing.module.js';
 
 @Module({
   imports: [
@@ -42,6 +43,7 @@ import { TripsModule } from './trips/trips.module.js';
     FleetModule,
     DispatchModule,
     TripsModule,
+    BillingModule,
     PaymentsModule,
   ],
   controllers: [HealthController],

@@ -17,14 +17,60 @@ export const SETTING_DEFAULTS = {
   'pricing.night_end': '06:00',
   /** Minutes a vendor has to accept or reject a booking offer (SRS BKG-007). */
   'dispatch.vendor_response_minutes': 15,
+  /** Km over the billable distance not charged as extra km (odometer variance). */
+  'billing.extra_km_tolerance_km': 5,
+  /** The invoicing company (GST tax invoice). Invoices wait until legal name, GSTIN and state are set. */
+  'company.legal_name': '',
+  'company.gstin': '',
+  'company.address': '',
+  'company.state': '',
+  /** SAC for taxi services. */
+  'company.sac': '996412',
 } as const;
 
 type SettingKey = keyof typeof SETTING_DEFAULTS;
+type Values = {
+  -readonly [K in SettingKey]: (typeof SETTING_DEFAULTS)[K] extends number
+    ? number
+    : string;
+};
+
+/** API field ↔ stored key, with conversions where the units differ. */
+const FIELDS = [
+  {
+    field: 'gstRatePercent',
+    key: 'pricing.gst_rate_bp',
+    toView: (v: number) => bpToPercent(v),
+    toStore: (v: number) => percentToBp(v),
+  },
+  { field: 'nightStart', key: 'pricing.night_start' },
+  { field: 'nightEnd', key: 'pricing.night_end' },
+  { field: 'vendorResponseMinutes', key: 'dispatch.vendor_response_minutes' },
+  { field: 'extraKmToleranceKm', key: 'billing.extra_km_tolerance_km' },
+  { field: 'companyLegalName', key: 'company.legal_name' },
+  { field: 'companyGstin', key: 'company.gstin' },
+  { field: 'companyAddress', key: 'company.address' },
+  { field: 'companyState', key: 'company.state' },
+  { field: 'companySac', key: 'company.sac' },
+] as const satisfies readonly {
+  field: string;
+  key: SettingKey;
+  toView?: (v: any) => unknown;
+  toStore?: (v: any) => unknown;
+}[];
 
 export interface PricingDefaults {
   taxRateBp: number;
   nightStart: string;
   nightEnd: string;
+}
+
+export interface CompanyDetails {
+  legalName: string;
+  gstin: string;
+  address: string;
+  state: string;
+  sac: string;
 }
 
 /** The settings as the API shows them. */
@@ -33,6 +79,12 @@ export interface SettingsView {
   nightStart: string;
   nightEnd: string;
   vendorResponseMinutes: number;
+  extraKmToleranceKm: number;
+  companyLegalName: string;
+  companyGstin: string;
+  companyAddress: string;
+  companyState: string;
+  companySac: string;
 }
 
 /** Adds settings that don't exist yet; never overwrites what Super Admin set. */
@@ -52,26 +104,45 @@ export class SettingsService {
   constructor(@InjectDrizzle() private readonly db: Database) {}
 
   async pricingDefaults(): Promise<PricingDefaults> {
-    const values = await this.read();
+    const v = await this.read();
     return {
-      taxRateBp: values['pricing.gst_rate_bp'],
-      nightStart: values['pricing.night_start'],
-      nightEnd: values['pricing.night_end'],
-    };
-  }
-
-  async view(): Promise<SettingsView> {
-    const d = await this.pricingDefaults();
-    return {
-      gstRatePercent: bpToPercent(d.taxRateBp),
-      nightStart: d.nightStart,
-      nightEnd: d.nightEnd,
-      vendorResponseMinutes: await this.vendorResponseMinutes(),
+      taxRateBp: v['pricing.gst_rate_bp'],
+      nightStart: v['pricing.night_start'],
+      nightEnd: v['pricing.night_end'],
     };
   }
 
   async vendorResponseMinutes(): Promise<number> {
     return (await this.read())['dispatch.vendor_response_minutes'];
+  }
+
+  async extraKmToleranceKm(db?: PgAsyncDatabase<any, any>): Promise<number> {
+    return (await this.read(db))['billing.extra_km_tolerance_km'];
+  }
+
+  /** The invoicing company, or null until legal name, GSTIN and state are set. */
+  async company(
+    db?: PgAsyncDatabase<any, any>,
+  ): Promise<CompanyDetails | null> {
+    const v = await this.read(db);
+    const company = {
+      legalName: v['company.legal_name'],
+      gstin: v['company.gstin'],
+      address: v['company.address'],
+      state: v['company.state'],
+      sac: v['company.sac'],
+    };
+    return company.legalName && company.gstin && company.state ? company : null;
+  }
+
+  async view(): Promise<SettingsView> {
+    const v = await this.read();
+    return Object.fromEntries(
+      FIELDS.map((f) => [
+        f.field,
+        'toView' in f ? f.toView(v[f.key] as number) : v[f.key],
+      ]),
+    ) as unknown as SettingsView;
   }
 
   /** Changes settings and records the change in the audit log. */
@@ -80,18 +151,11 @@ export class SettingsService {
     user: AuthUser,
   ): Promise<SettingsView> {
     const updates: Partial<Record<SettingKey, string | number>> = {};
-    if (changes.gstRatePercent !== undefined) {
-      updates['pricing.gst_rate_bp'] = percentToBp(changes.gstRatePercent);
-    }
-    if (changes.nightStart !== undefined) {
-      updates['pricing.night_start'] = changes.nightStart;
-    }
-    if (changes.nightEnd !== undefined) {
-      updates['pricing.night_end'] = changes.nightEnd;
-    }
-    if (changes.vendorResponseMinutes !== undefined) {
-      updates['dispatch.vendor_response_minutes'] =
-        changes.vendorResponseMinutes;
+    for (const f of FIELDS) {
+      const value = (changes as Record<string, unknown>)[f.field];
+      if (value === undefined) continue;
+      updates[f.key] = ('toStore' in f ? f.toStore(value as number) : value) as
+        string | number;
     }
     const keys = Object.keys(updates) as SettingKey[];
     if (keys.length === 0) return this.view();
@@ -123,18 +187,13 @@ export class SettingsService {
     return this.view();
   }
 
-  private async read(db: PgAsyncDatabase<any, any> = this.db) {
+  private async read(db: PgAsyncDatabase<any, any> = this.db): Promise<Values> {
     const rows = await db
       .select()
       .from(platformSettings)
       .where(inArray(platformSettings.key, Object.keys(SETTING_DEFAULTS)));
     const values: Record<string, unknown> = { ...SETTING_DEFAULTS };
     for (const row of rows) values[row.key] = row.value;
-    return values as {
-      'pricing.gst_rate_bp': number;
-      'pricing.night_start': string;
-      'pricing.night_end': string;
-      'dispatch.vendor_response_minutes': number;
-    };
+    return values as Values;
   }
 }

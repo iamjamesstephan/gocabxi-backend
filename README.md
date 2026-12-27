@@ -184,6 +184,8 @@ audited):
 | `gstRatePercent` | 5 | GST on fares (cab services without input tax credit; confirm with your CA) |
 | `nightStart`, `nightEnd` | 22:00, 06:00 (IST) | night charge window |
 | `vendorResponseMinutes` | 15 | how long a vendor has to accept or reject an offer |
+| `extraKmToleranceKm` | 5 | km over the billable distance not charged as extra km |
+| `companyLegalName`, `companyGstin`, `companyAddress`, `companyState`, `companySac` | empty, `996412` | the invoicing company; invoices wait until name, GSTIN and state are set |
 
 A pricing rule can override them (`gstRatePercent`, `nightStart`, `nightEnd`); `null` on a rule means
 "use the platform setting".
@@ -381,7 +383,35 @@ SRS §18: the trip is kept apart from the booking (`trips`, `trip_events`) and l
   (`dispatch.view`); `…/trip/resolve-exception`, `…/trip/start` and `…/trip/complete` with a reason
   (`bookings.edit`, audited).
 - Releasing, reassigning or cancelling before the start cancels the trip.
-- Not yet: live location tracking, final fare adjustment from actual km/waiting/expenses, invoices.
+- Not yet: live location tracking.
+
+### Final fare and invoices
+
+When a trip completes, the **final fare** is the booked fare (never recalculated) plus:
+
+| Extra | Rule | GST |
+|---|---|---|
+| Extra km | actual km − billable km − `extraKmToleranceKm` (setting, default 5), at the rule's extra-km rate | yes |
+| Waiting | minutes beyond the rule's free minutes, at its per-minute rate | yes |
+| Toll / parking | the amounts the driver reported, only when the rule bills them `actual` | no (at cost) |
+
+- `GET /api/v1/bookings/{ref}/final-fare` (customer) shows booked total, extras, total, paid and
+  `balanceDue`. A balance is paid through the same `POST /api/v1/bookings/{ref}/payments` flow
+  (order `purpose: balance`).
+- The **GST tax invoice** is issued automatically once the final fare is paid in full, no refund is
+  pending and the company details are set (`companyLegalName`, `companyGstin`, `companyState`,
+  `companyAddress`, `companySac` default 996412 in `PATCH /api/v1/admin/settings`); the booking becomes
+  `invoice_generated`. Number `GCX/2627/000001` (sequential per April-March financial year, within GST's
+  16 characters). Place of supply is the pickup state: CGST + SGST if it is the company's state,
+  otherwise IGST. Tolls and parking are listed as non-taxable reimbursements.
+- Customer: `GET /api/v1/bookings/{ref}/invoice` and `/invoice.html` (printable; "Save as PDF").
+- Staff: `GET/POST /api/v1/admin/bookings/{ref}/final-fare` (waive extras, ± adjustment before GST,
+  reason required, audited; any over-payment is refunded; `bookings.edit`), `POST …/invoice` (issue now
+  or say what is missing; `invoices.create`), `GET /api/v1/admin/invoices` and `/admin/invoices/{number}`
+  (URL-encoded; `invoices.view`).
+- Invoices are never edited; corrections after issue will be credit notes (not built yet).
+- Not yet: extra hours on local rental packages, credit notes. Have your CA confirm the GST treatment
+  (5% rate, SAC, tolls as pure-agent reimbursements).
 
 ### Test checkout page
 

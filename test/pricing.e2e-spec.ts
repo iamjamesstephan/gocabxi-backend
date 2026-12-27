@@ -321,6 +321,12 @@ describe('Pricing (e2e)', () => {
         nightStart: '22:00',
         nightEnd: '06:00',
         vendorResponseMinutes: 15,
+        extraKmToleranceKm: 5,
+        companyLegalName: '',
+        companyGstin: '',
+        companyAddress: '',
+        companyState: '',
+        companySac: '996412',
       });
     });
 

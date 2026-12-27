@@ -739,6 +739,8 @@ export const payments = pgTable(
     currency: varchar('currency', { length: 3 }).notNull().default('INR'),
     status: paymentStatus('status').notNull().default('initiated'),
     gateway: varchar('gateway', { length: 20 }).notNull().default('razorpay'),
+    /** `booking`: the fare before the trip; `balance`: extras after it. */
+    purpose: varchar('purpose', { length: 20 }).notNull().default('booking'),
     gatewayOrderId: varchar('gateway_order_id', { length: 64 })
       .notNull()
       .unique(),
@@ -1390,3 +1392,87 @@ export const tripEvents = pgTable(
   },
   (t) => [index('trip_events_trip_idx').on(t.tripId, t.createdAt)],
 );
+
+// ---------------------------------------------------------------------------
+// Final fare and invoices (SRS §19, PRICE-007..009, BR-008, BR-019)
+// ---------------------------------------------------------------------------
+
+/**
+ * The fare after the trip: the locked booking fare plus extras from the trip
+ * (extra km, waiting, toll/parking at actual) and any Operations adjustment.
+ * Amounts in paise.
+ */
+export const finalFares = pgTable('final_fares', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  bookingId: uuid('booking_id')
+    .notNull()
+    .unique()
+    .references(() => bookings.id, { onDelete: 'restrict' }),
+  /** The booked total, from the fare snapshot. */
+  bookedTotalPaise: integer('booked_total_paise').notNull(),
+  /** `[{ code, label, amountPaise, taxable }]` added after the trip. */
+  extras: jsonb('extras').notNull(),
+  extrasTaxPaise: integer('extras_tax_paise').notNull(),
+  totalPaise: integer('total_paise').notNull(),
+  taxRateBp: integer('tax_rate_bp').notNull(),
+  /** Trip facts used: actual km, billable km, tolerance, waiting minutes… */
+  basis: jsonb('basis').notNull(),
+  waived: text('waived')
+    .array()
+    .notNull()
+    .default(sql`'{}'::text[]`),
+  adjustmentPaise: integer('adjustment_paise').notNull().default(0),
+  adjustmentReason: text('adjustment_reason'),
+  adjustedBy: uuid('adjusted_by').references(() => users.id, {
+    onDelete: 'set null',
+  }),
+  ...timestamps,
+});
+
+export type FinalFare = typeof finalFares.$inferSelect;
+
+/** Last invoice number used per financial year (gap-free sequence). */
+export const invoiceCounters = pgTable('invoice_counters', {
+  financialYear: varchar('financial_year', { length: 7 }).primaryKey(),
+  lastNumber: integer('last_number').notNull(),
+});
+
+/**
+ * GST tax invoice to the customer (CUS-APP-008). Immutable once issued
+ * (BR-019): corrections will be credit notes, not edits.
+ */
+export const invoices = pgTable(
+  'invoices',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    /** e.g. `GCX/2026-27/000001`: at most 16 characters, unique per financial year. */
+    number: varchar('number', { length: 16 }).notNull().unique(),
+    financialYear: varchar('financial_year', { length: 7 }).notNull(),
+    bookingId: uuid('booking_id')
+      .notNull()
+      .unique()
+      .references(() => bookings.id, { onDelete: 'restrict' }),
+    issuedAt: timestamp('issued_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    supplier: jsonb('supplier').notNull(),
+    customer: jsonb('customer').notNull(),
+    /** State where the passenger embarks (IGST Act s.12(9)). */
+    placeOfSupply: varchar('place_of_supply', { length: 100 }).notNull(),
+    interState: boolean('inter_state').notNull(),
+    sac: varchar('sac', { length: 10 }).notNull(),
+    /** `[{ description, amountPaise, taxable }]`. */
+    lines: jsonb('lines').notNull(),
+    taxablePaise: integer('taxable_paise').notNull(),
+    nonTaxablePaise: integer('non_taxable_paise').notNull(),
+    gstRateBp: integer('gst_rate_bp').notNull(),
+    cgstPaise: integer('cgst_paise').notNull(),
+    sgstPaise: integer('sgst_paise').notNull(),
+    igstPaise: integer('igst_paise').notNull(),
+    totalPaise: integer('total_paise').notNull(),
+    paidPaise: integer('paid_paise').notNull(),
+  },
+  (t) => [index('invoices_issued_idx').on(t.issuedAt)],
+);
+
+export type Invoice = typeof invoices.$inferSelect;

@@ -12,6 +12,7 @@ import { and, desc, eq } from 'drizzle-orm';
 import type { PgAsyncDatabase } from 'drizzle-orm/pg-core';
 import { recordAudit } from '../audit/record-audit.js';
 import type { AuthUser } from '../auth/auth-user.js';
+import { BillingService } from '../billing/billing.service.js';
 import { BookingsService } from '../bookings/bookings.service.js';
 import { DispatchService } from '../dispatch/dispatch.service.js';
 import { refundView, RefundsService } from '../refunds/refunds.service.js';
@@ -71,6 +72,7 @@ export class PaymentsService {
     private readonly bookingsService: BookingsService,
     private readonly refunds: RefundsService,
     private readonly dispatch: DispatchService,
+    private readonly billing: BillingService,
   ) {}
 
   /**
@@ -91,11 +93,23 @@ export class PaymentsService {
       );
     if (!row) throw new NotFoundException('Booking not found');
     const { booking } = row;
-    if (booking.status !== 'pending_payment') {
+    // Before the trip: the booked fare. After it: the balance of the final fare.
+    let purpose: 'booking' | 'balance';
+    let amountPaise: number;
+    if (booking.status === 'pending_payment') {
+      if (booking.pickupAt <= new Date()) {
+        throw new ConflictException('The pickup time has passed');
+      }
+      purpose = 'booking';
+      amountPaise = booking.totalPaise;
+    } else if (booking.status === 'trip_completed') {
+      const { balancePaise } = await this.billing.balance(this.db, booking.id);
+      if (balancePaise <= 0)
+        throw new ConflictException('Nothing is due on this booking');
+      purpose = 'balance';
+      amountPaise = balancePaise;
+    } else {
       throw new ConflictException('This booking is not awaiting payment');
-    }
-    if (booking.pickupAt <= new Date()) {
-      throw new ConflictException('The pickup time has passed');
     }
 
     let keyId: string;
@@ -112,7 +126,8 @@ export class PaymentsService {
         and(
           eq(payments.bookingId, booking.id),
           eq(payments.status, 'initiated'),
-          eq(payments.amountPaise, booking.totalPaise),
+          eq(payments.amountPaise, amountPaise),
+          eq(payments.purpose, purpose),
         ),
       )
       .orderBy(desc(payments.createdAt))
@@ -123,9 +138,16 @@ export class PaymentsService {
       let order;
       try {
         order = await this.razorpay.createOrder({
-          amountPaise: booking.totalPaise,
-          receipt: booking.reference,
-          notes: { bookingId: booking.id, bookingReference: booking.reference },
+          amountPaise,
+          receipt:
+            purpose === 'balance'
+              ? `${booking.reference}-B`
+              : booking.reference,
+          notes: {
+            bookingId: booking.id,
+            bookingReference: booking.reference,
+            purpose,
+          },
         });
       } catch (error) {
         throw this.unavailable(error);
@@ -134,7 +156,8 @@ export class PaymentsService {
         .insert(payments)
         .values({
           bookingId: booking.id,
-          amountPaise: booking.totalPaise,
+          amountPaise,
+          purpose,
           gatewayOrderId: order.id,
         })
         .returning();
@@ -149,7 +172,8 @@ export class PaymentsService {
       currency: payment.currency,
       bookingReference: booking.reference,
       name: 'GoCabxi',
-      description: `${row.serviceType} – ${booking.reference}`,
+      purpose,
+      description: `${row.serviceType} – ${booking.reference}${purpose === 'balance' ? ' (balance)' : ''}`,
       prefill: {
         name: booking.passengerName,
         contact: booking.passengerMobile,
@@ -384,6 +408,13 @@ export class PaymentsService {
         },
       });
 
+      if (payment.purpose === 'balance') {
+        return {
+          refundId: null,
+          confirmedBookingId: null,
+          balanceBookingId: payment.bookingId,
+        };
+      }
       const before = await this.bookingsService.confirmPaid(
         tx,
         payment.bookingId,
@@ -402,13 +433,26 @@ export class PaymentsService {
           amountPaise: payment.amountPaise,
           reason: `Paid after the booking was ${before}`,
         });
-        return { refundId, confirmedBookingId: null };
+        return { refundId, confirmedBookingId: null, balanceBookingId: null };
       }
-      return { refundId: null, confirmedBookingId: payment.bookingId };
+      return {
+        refundId: null,
+        confirmedBookingId: payment.bookingId,
+        balanceBookingId: null,
+      };
     });
     // Network work happens after commit: the refund call (kept for Finance to
     // retry on failure) and offering the newly confirmed booking to a vendor.
     if (outcome?.refundId) await this.refunds.process(outcome.refundId);
+    if (outcome?.balanceBookingId) {
+      await this.billing
+        .afterBalancePaid(outcome.balanceBookingId)
+        .catch((e: unknown) =>
+          this.logger.error(
+            `Invoice after balance failed: ${e instanceof Error ? e.message : String(e)}`,
+          ),
+        );
+    }
     if (outcome?.confirmedBookingId) {
       await this.dispatch
         .autoOffer(outcome.confirmedBookingId)

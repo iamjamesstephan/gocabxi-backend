@@ -12,6 +12,7 @@ import { and, asc, desc, eq, inArray } from 'drizzle-orm';
 import type { PgAsyncDatabase } from 'drizzle-orm/pg-core';
 import { recordAudit } from '../audit/record-audit.js';
 import type { AuthUser } from '../auth/auth-user.js';
+import { BillingService } from '../billing/billing.service.js';
 import { BookingsService } from '../bookings/bookings.service.js';
 import { toPaise, toRupees } from '../common/money.js';
 import type { Database } from '../database/database.module.js';
@@ -60,6 +61,7 @@ export class TripsService {
   constructor(
     @InjectDrizzle() private readonly db: Database,
     private readonly bookingsService: BookingsService,
+    private readonly billing: BillingService,
   ) {}
 
   // --- Driver -----------------------------------------------------------------------
@@ -393,6 +395,8 @@ export class TripsService {
       ...actor,
       reason: actor.reason ?? 'Trip completed',
     });
+    // Final fare now; the invoice too if nothing is left to pay.
+    await this.billing.onTripCompleted(tx, booking.id);
     await tx
       .update(drivers)
       .set({ availability: 'available' })
