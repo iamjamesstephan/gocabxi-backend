@@ -5,6 +5,7 @@ import {
   type AnyPgColumn,
   boolean,
   check,
+  date,
   doublePrecision,
   index,
   integer,
@@ -1043,6 +1044,175 @@ export const vendorCommercialTerms = pgTable(
     check(
       'vendor_commercial_terms_effective_order',
       sql`${t.effectiveUntil} is null or ${t.effectiveUntil} > ${t.effectiveFrom}`,
+    ),
+  ],
+);
+
+// ---------------------------------------------------------------------------
+// Drivers and vehicles (SRS §14, §16; Vendor UI §9-17)
+// ---------------------------------------------------------------------------
+
+/**
+ * Verification and account state. `pending` until GoCabxi approves; only
+ * `active` drivers and vehicles can be assigned (BR-002, BR-003, BR-015).
+ */
+export const fleetStatus = pgEnum('fleet_status', [
+  'pending',
+  'active',
+  'rejected',
+  'suspended',
+  'deactivated',
+]);
+
+/** Where a driver is right now (set by the driver app and dispatch later). */
+export const driverAvailability = pgEnum('driver_availability', [
+  'offline',
+  'available',
+  'assigned',
+  'on_trip',
+]);
+
+export const drivers = pgTable(
+  'drivers',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    vendorId: uuid('vendor_id')
+      .notNull()
+      .references(() => vendors.id, { onDelete: 'restrict' }),
+    /** The driver's sign-in account (OTP on their mobile). One driver record per user. */
+    userId: uuid('user_id')
+      .notNull()
+      .unique()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    fullName: varchar('full_name', { length: 150 }).notNull(),
+    mobile: varchar('mobile', { length: 20 }).notNull(),
+    email: varchar('email', { length: 255 }),
+    dateOfBirth: date('date_of_birth'),
+    gender: varchar('gender', { length: 20 }),
+    address: text('address'),
+    cityId: uuid('city_id').references(() => cities.id, {
+      onDelete: 'restrict',
+    }),
+    emergencyContactName: varchar('emergency_contact_name', { length: 150 }),
+    emergencyContactMobile: varchar('emergency_contact_mobile', { length: 20 }),
+    govIdType: varchar('gov_id_type', { length: 30 }),
+    govIdNumber: varchar('gov_id_number', { length: 30 }),
+    licenseNumber: varchar('license_number', { length: 20 }).notNull(),
+    licenseCategory: varchar('license_category', { length: 20 }).notNull(),
+    licenseIssueDate: date('license_issue_date'),
+    licenseExpiry: date('license_expiry').notNull(),
+    status: fleetStatus('status').notNull().default('pending'),
+    statusReason: text('status_reason'),
+    availability: driverAvailability('availability')
+      .notNull()
+      .default('offline'),
+    verifiedAt: timestamp('verified_at', { withTimezone: true }),
+    createdBy: uuid('created_by').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    ...timestamps,
+  },
+  (t) => [
+    index('drivers_vendor_idx').on(t.vendorId, t.status),
+    index('drivers_license_expiry_idx').on(t.licenseExpiry),
+    uniqueIndex('drivers_license_unique').on(t.licenseNumber),
+  ],
+);
+
+export type Driver = typeof drivers.$inferSelect;
+
+export const vehicles = pgTable(
+  'vehicles',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    vendorId: uuid('vendor_id')
+      .notNull()
+      .references(() => vendors.id, { onDelete: 'restrict' }),
+    /** Normalised: capitals, no spaces, e.g. `TN01AB1234`. */
+    registrationNumber: varchar('registration_number', { length: 15 })
+      .notNull()
+      .unique(),
+    make: varchar('make', { length: 60 }).notNull(),
+    model: varchar('model', { length: 60 }).notNull(),
+    vehicleCategoryId: uuid('vehicle_category_id')
+      .notNull()
+      .references(() => vehicleCategories.id, { onDelete: 'restrict' }),
+    fuelType: varchar('fuel_type', { length: 20 }).notNull(),
+    seatingCapacity: integer('seating_capacity').notNull(),
+    manufacturingYear: integer('manufacturing_year'),
+    color: varchar('color', { length: 30 }),
+    hasAc: boolean('has_ac').notNull().default(true),
+    insuranceExpiry: date('insurance_expiry').notNull(),
+    permitExpiry: date('permit_expiry').notNull(),
+    fitnessExpiry: date('fitness_expiry').notNull(),
+    pucExpiry: date('puc_expiry'),
+    status: fleetStatus('status').notNull().default('pending'),
+    statusReason: text('status_reason'),
+    /** Taken off the road temporarily by the vendor (FLT-004). */
+    inMaintenance: boolean('in_maintenance').notNull().default(false),
+    verifiedAt: timestamp('verified_at', { withTimezone: true }),
+    createdBy: uuid('created_by').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    ...timestamps,
+  },
+  (t) => [
+    index('vehicles_vendor_idx').on(t.vendorId, t.status),
+    check('vehicles_seating_positive', sql`${t.seatingCapacity} > 0`),
+  ],
+);
+
+export type Vehicle = typeof vehicles.$inferSelect;
+
+/** Which drivers may drive which vehicles (DRV-MGT-005, FLT-005); ended, not deleted. */
+export const driverVehicles = pgTable(
+  'driver_vehicles',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    driverId: uuid('driver_id')
+      .notNull()
+      .references(() => drivers.id, { onDelete: 'cascade' }),
+    vehicleId: uuid('vehicle_id')
+      .notNull()
+      .references(() => vehicles.id, { onDelete: 'cascade' }),
+    startedAt: timestamp('started_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    endedAt: timestamp('ended_at', { withTimezone: true }),
+    createdBy: uuid('created_by').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+  },
+  (t) => [
+    uniqueIndex('driver_vehicles_active_unique')
+      .on(t.driverId, t.vehicleId)
+      .where(sql`${t.endedAt} is null`),
+    index('driver_vehicles_vehicle_idx').on(t.vehicleId),
+  ],
+);
+
+/** Status changes of drivers and vehicles (DRV-MGT-010, FLT-008). */
+export const fleetStatusHistory = pgTable(
+  'fleet_status_history',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    entityType: varchar('entity_type', { length: 10 }).notNull(),
+    entityId: uuid('entity_id').notNull(),
+    fromStatus: fleetStatus('from_status'),
+    toStatus: fleetStatus('to_status').notNull(),
+    actorUserId: uuid('actor_user_id').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    reason: text('reason'),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    index('fleet_status_history_entity_idx').on(
+      t.entityType,
+      t.entityId,
+      t.createdAt,
     ),
   ],
 );

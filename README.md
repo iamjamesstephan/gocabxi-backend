@@ -312,7 +312,30 @@ with reason (`vendors.reject`), `suspend`/`deactivate` with reason (`vendors.del
 `GET/PUT …/commercial-terms` (`commission` % or `fixed_payout` ₹, minimum payout; `vendors.configure`).
 All changes are audited.
 
-Not yet: vendor documents (waiting on the storage decision), vendor staff, drivers and vehicles.
+Not yet: vendor documents (waiting on the storage decision) and vendor staff.
+
+### Drivers and vehicles
+
+Each vendor manages only its own drivers and vehicles (SRS §14, §16, BR-004/005); GoCabxi verifies them.
+Status: `pending → active` (approved) or `rejected`; `active ⇄ suspended`; `deactivated` final. Only
+**active** drivers and vehicles with unexpired documents are `assignable` (BR-002, BR-003, BR-016).
+
+- Driver: profile, government ID (masked unless Vendor Admin or `drivers.approve`), licence number
+  (unique), class (LMV, LMV-TR, TRANS, …) and expiry. Adding a driver creates a sign-in account on their
+  mobile with the `driver` role (OTP); `GET /api/v1/driver/profile` is the driver app's view. A mobile
+  that is already a driver elsewhere, or a staff account, is refused.
+- Vehicle: registration (normalised, e.g. `TN01AB1234`, unique), make, model, category (one of the
+  vendor's), fuel, seats, insurance / permit / fitness / PUC expiries, `inMaintenance`.
+- Changing identity details (licence, ID, registration, category…) sends an approved record back to
+  `pending`; renewing expiry dates does not. Approval is refused while a document is expired.
+- Mapping: `POST /api/v1/vendor/drivers/{id}/vehicles` `{ vehicleId }` (both active, same vendor);
+  `DELETE …/vehicles/{vehicleId}` ends it. Suspending or deactivating ends mappings.
+- Vendor portal: `/api/v1/vendor/drivers`, `/api/v1/vendor/vehicles` (`drivers.*` / `vehicles.*`; the
+  Vendor Admin has them, the Vendor Dispatcher can view).
+- Admin: `/api/v1/admin/drivers`, `/api/v1/admin/vehicles` with `?status=&vendorId=&expiringWithinDays=`,
+  detail with history, `approve` / `reject` / `suspend` / `reactivate` / `deactivate` (reason required to
+  reject, suspend or deactivate). Audited.
+- Document files are not stored yet (waiting on the storage decision); numbers and expiry dates are.
 
 ### Test checkout page
 
