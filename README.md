@@ -413,6 +413,32 @@ When a trip completes, the **final fare** is the booked fare (never recalculated
 - Not yet: extra hours on local rental packages, credit notes. Have your CA confirm the GST treatment
   (5% rate, SAC, tolls as pure-agent reimbursements).
 
+### Vendor settlements
+
+When a booking's invoice is issued, a **vendor earning** is recorded with the vendor's commercial
+terms in effect at pickup:
+
+- fare = the invoice's taxable value (GST stays with GoCabxi);
+- `commission` model: payout = fare − commission %; `fixed_payout`: the fixed amount; never below
+  the minimum payout;
+- tolls and parking the driver paid are added back in full.
+
+A vendor with no terms in effect gets an `on_hold` earning, worked out again at the next settlement.
+
+Finance (`settlements.*`):
+
+1. `POST /api/v1/admin/settlements` `{ vendorId, upTo? }` collects the vendor's pending earnings into a
+   `draft` (`STL-XXXXXX`) with the vendor's bank details at that time.
+2. `POST …/{ref}/approve` by **someone other than the creator** → `approved`.
+3. After the bank transfer, `POST …/{ref}/paid` `{ paymentReference: UTR, paidAt? }` → `paid`; the
+   earnings become `settled` and the bookings `settled`.
+4. `POST …/{ref}/cancel` `{ reason }` before payment returns the earnings to pending.
+
+Also `GET /api/v1/admin/settlements`, `/admin/settlements/{ref}`, `/admin/vendor-earnings`. Vendors see
+`GET /api/v1/vendor/earnings` (with totals), `/vendor/settlements` and `/vendor/settlements/{ref}`
+(account number masked). Money is moved outside the system (bank transfer); RazorpayX payouts can come
+later.
+
 ### Test checkout page
 
 With `TEST_CHECKOUT_ENABLED=true`, `GET /test-checkout` serves `tools/test-checkout.html`: OTP sign-in →

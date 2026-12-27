@@ -1476,3 +1476,95 @@ export const invoices = pgTable(
 );
 
 export type Invoice = typeof invoices.$inferSelect;
+
+// ---------------------------------------------------------------------------
+// Vendor earnings and settlements (SRS §19 vendor_settlements, VEN-010)
+// ---------------------------------------------------------------------------
+
+/** `pending` → in a settlement batch → `settled` when the batch is paid; `on_hold` without terms. */
+export const earningStatus = pgEnum('earning_status', [
+  'pending',
+  'on_hold',
+  'in_settlement',
+  'settled',
+]);
+
+/** What the vendor earns from one invoiced booking. Amounts in paise. */
+export const vendorEarnings = pgTable(
+  'vendor_earnings',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    bookingId: uuid('booking_id')
+      .notNull()
+      .unique()
+      .references(() => bookings.id, { onDelete: 'restrict' }),
+    vendorId: uuid('vendor_id')
+      .notNull()
+      .references(() => vendors.id, { onDelete: 'restrict' }),
+    invoiceId: uuid('invoice_id')
+      .notNull()
+      .references(() => invoices.id, { onDelete: 'restrict' }),
+    /** Fare excluding GST (the invoice's taxable value). */
+    farePaise: integer('fare_paise').notNull(),
+    /** Tolls/parking the driver paid, reimbursed in full. */
+    reimbursementsPaise: integer('reimbursements_paise').notNull(),
+    commissionPaise: integer('commission_paise').notNull(),
+    payoutPaise: integer('payout_paise').notNull(),
+    /** The commercial terms used, as they were (model, rates). */
+    terms: jsonb('terms'),
+    status: earningStatus('status').notNull().default('pending'),
+    settlementId: uuid('settlement_id'),
+    ...timestamps,
+  },
+  (t) => [
+    index('vendor_earnings_vendor_idx').on(t.vendorId, t.status),
+    index('vendor_earnings_settlement_idx').on(t.settlementId),
+  ],
+);
+
+export type VendorEarning = typeof vendorEarnings.$inferSelect;
+
+export const settlementStatus = pgEnum('settlement_status', [
+  'draft',
+  'approved',
+  'paid',
+  'cancelled',
+]);
+
+/** A payout batch to one vendor (draft → approved → paid). */
+export const vendorSettlements = pgTable(
+  'vendor_settlements',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    /** e.g. `STL-7KQ4M2`. */
+    reference: varchar('reference', { length: 20 }).notNull().unique(),
+    vendorId: uuid('vendor_id')
+      .notNull()
+      .references(() => vendors.id, { onDelete: 'restrict' }),
+    /** Earnings from invoices issued before this instant. */
+    upTo: timestamp('up_to', { withTimezone: true }).notNull(),
+    earningsCount: integer('earnings_count').notNull(),
+    payoutPaise: integer('payout_paise').notNull(),
+    /** The vendor's bank details when created. */
+    bank: jsonb('bank'),
+    status: settlementStatus('status').notNull().default('draft'),
+    createdBy: uuid('created_by').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    approvedBy: uuid('approved_by').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    approvedAt: timestamp('approved_at', { withTimezone: true }),
+    paidBy: uuid('paid_by').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    paidAt: timestamp('paid_at', { withTimezone: true }),
+    /** Bank transfer reference (UTR). */
+    paymentReference: varchar('payment_reference', { length: 64 }),
+    notes: text('notes'),
+    ...timestamps,
+  },
+  (t) => [index('vendor_settlements_vendor_idx').on(t.vendorId, t.status)],
+);
+
+export type VendorSettlement = typeof vendorSettlements.$inferSelect;

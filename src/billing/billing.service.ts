@@ -30,6 +30,7 @@ import {
 import type { FareBreakdown } from '../pricing/fare-calculator.js';
 import { RefundsService } from '../refunds/refunds.service.js';
 import { SettingsService } from '../settings/settings.service.js';
+import { recordEarning } from '../settlements/earnings.js';
 import {
   financialYear,
   finalFare,
@@ -518,6 +519,8 @@ export class BillingService {
         paidPaise: paid,
       })
       .returning();
+    // What the vendor earns from this trip (settled later in a batch).
+    await recordEarning(tx, invoice);
     await this.bookingsService.move(tx, bookingId, 'invoice_generated', {
       type: 'system',
       reason: `Invoice ${invoice.number}`,

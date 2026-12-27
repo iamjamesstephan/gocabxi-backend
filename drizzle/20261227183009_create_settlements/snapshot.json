@@ -1,0 +1,1115 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "d06465ba-340a-477a-9650-9b252a2890f9",
+  "prevIds": [
+    "c0083242-5d6e-4cfe-9398-e020a90e9eaf"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "earning_status"
+      ],
+      "writes": [
+        "s|enum|public.earning_status",
+        "n|enum|public.earning_status",
+        "e|enum|public.earning_status",
+        "n|type|public.earning_status"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "settlement_status"
+      ],
+      "writes": [
+        "s|enum|public.settlement_status",
+        "n|enum|public.settlement_status",
+        "e|enum|public.settlement_status",
+        "n|type|public.settlement_status"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "vendor_earnings"
+      ],
+      "writes": [
+        "s|tbl|public.vendor_earnings",
+        "n|tbl|public.vendor_earnings",
+        "e|tbl|public.vendor_earnings",
+        "n|rel|public.vendor_earnings",
+        "n|type|public.vendor_earnings",
+        "n|rel|public.vendor_earnings_pkey",
+        "n|rel|public.vendor_earnings_booking_id_key"
+      ],
+      "reads": [
+        "n|sch|public",
+        "n|enum|public.earning_status"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "vendor_settlements"
+      ],
+      "writes": [
+        "s|tbl|public.vendor_settlements",
+        "n|tbl|public.vendor_settlements",
+        "e|tbl|public.vendor_settlements",
+        "n|rel|public.vendor_settlements",
+        "n|type|public.vendor_settlements",
+        "n|rel|public.vendor_settlements_pkey",
+        "n|rel|public.vendor_settlements_reference_key"
+      ],
+      "reads": [
+        "n|sch|public",
+        "n|enum|public.settlement_status"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "vendor_earnings",
+        "vendor_earnings_vendor_idx"
+      ],
+      "writes": [
+        "s|idx|public.vendor_earnings_vendor_idx",
+        "n|idx|public.vendor_earnings_vendor_idx",
+        "e|idx|public.vendor_earnings_vendor_idx",
+        "n|rel|public.vendor_earnings_vendor_idx"
+      ],
+      "reads": [
+        "n|tbl|public.vendor_earnings",
+        "n|sch|public",
+        "n|col|public.vendor_earnings.vendor_id",
+        "n|col|public.vendor_earnings.status"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "vendor_earnings",
+        "vendor_earnings_settlement_idx"
+      ],
+      "writes": [
+        "s|idx|public.vendor_earnings_settlement_idx",
+        "n|idx|public.vendor_earnings_settlement_idx",
+        "e|idx|public.vendor_earnings_settlement_idx",
+        "n|rel|public.vendor_earnings_settlement_idx"
+      ],
+      "reads": [
+        "n|tbl|public.vendor_earnings",
+        "n|sch|public",
+        "n|col|public.vendor_earnings.settlement_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "vendor_settlements",
+        "vendor_settlements_vendor_idx"
+      ],
+      "writes": [
+        "s|idx|public.vendor_settlements_vendor_idx",
+        "n|idx|public.vendor_settlements_vendor_idx",
+        "e|idx|public.vendor_settlements_vendor_idx",
+        "n|rel|public.vendor_settlements_vendor_idx"
+      ],
+      "reads": [
+        "n|tbl|public.vendor_settlements",
+        "n|sch|public",
+        "n|col|public.vendor_settlements.vendor_id",
+        "n|col|public.vendor_settlements.status"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "vendor_earnings"
+      ],
+      "writes": [
+        "s|fk|public.vendor_earnings.vendor_earnings_booking_id_bookings_id_fkey",
+        "n|fk|public.vendor_earnings.vendor_earnings_booking_id_bookings_id_fkey",
+        "e|fk|public.vendor_earnings.vendor_earnings_booking_id_bookings_id_fkey",
+        "n|con|public.vendor_earnings.vendor_earnings_booking_id_bookings_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.vendor_earnings",
+        "n|sch|public",
+        "n|tbl|public.bookings",
+        "n|sch|public",
+        "n|col|public.vendor_earnings.booking_id",
+        "n|col|public.bookings.id",
+        "e|uniqueness|public.bookings.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "vendor_earnings"
+      ],
+      "writes": [
+        "s|fk|public.vendor_earnings.vendor_earnings_vendor_id_vendors_id_fkey",
+        "n|fk|public.vendor_earnings.vendor_earnings_vendor_id_vendors_id_fkey",
+        "e|fk|public.vendor_earnings.vendor_earnings_vendor_id_vendors_id_fkey",
+        "n|con|public.vendor_earnings.vendor_earnings_vendor_id_vendors_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.vendor_earnings",
+        "n|sch|public",
+        "n|tbl|public.vendors",
+        "n|sch|public",
+        "n|col|public.vendor_earnings.vendor_id",
+        "n|col|public.vendors.id",
+        "e|uniqueness|public.vendors.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "vendor_earnings"
+      ],
+      "writes": [
+        "s|fk|public.vendor_earnings.vendor_earnings_invoice_id_invoices_id_fkey",
+        "n|fk|public.vendor_earnings.vendor_earnings_invoice_id_invoices_id_fkey",
+        "e|fk|public.vendor_earnings.vendor_earnings_invoice_id_invoices_id_fkey",
+        "n|con|public.vendor_earnings.vendor_earnings_invoice_id_invoices_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.vendor_earnings",
+        "n|sch|public",
+        "n|tbl|public.invoices",
+        "n|sch|public",
+        "n|col|public.vendor_earnings.invoice_id",
+        "n|col|public.invoices.id",
+        "e|uniqueness|public.invoices.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "vendor_settlements"
+      ],
+      "writes": [
+        "s|fk|public.vendor_settlements.vendor_settlements_vendor_id_vendors_id_fkey",
+        "n|fk|public.vendor_settlements.vendor_settlements_vendor_id_vendors_id_fkey",
+        "e|fk|public.vendor_settlements.vendor_settlements_vendor_id_vendors_id_fkey",
+        "n|con|public.vendor_settlements.vendor_settlements_vendor_id_vendors_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.vendor_settlements",
+        "n|sch|public",
+        "n|tbl|public.vendors",
+        "n|sch|public",
+        "n|col|public.vendor_settlements.vendor_id",
+        "n|col|public.vendors.id",
+        "e|uniqueness|public.vendors.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "vendor_settlements"
+      ],
+      "writes": [
+        "s|fk|public.vendor_settlements.vendor_settlements_created_by_users_id_fkey",
+        "n|fk|public.vendor_settlements.vendor_settlements_created_by_users_id_fkey",
+        "e|fk|public.vendor_settlements.vendor_settlements_created_by_users_id_fkey",
+        "n|con|public.vendor_settlements.vendor_settlements_created_by_users_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.vendor_settlements",
+        "n|sch|public",
+        "n|tbl|public.users",
+        "n|sch|public",
+        "n|col|public.vendor_settlements.created_by",
+        "n|col|public.users.id",
+        "e|uniqueness|public.users.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "vendor_settlements"
+      ],
+      "writes": [
+        "s|fk|public.vendor_settlements.vendor_settlements_approved_by_users_id_fkey",
+        "n|fk|public.vendor_settlements.vendor_settlements_approved_by_users_id_fkey",
+        "e|fk|public.vendor_settlements.vendor_settlements_approved_by_users_id_fkey",
+        "n|con|public.vendor_settlements.vendor_settlements_approved_by_users_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.vendor_settlements",
+        "n|sch|public",
+        "n|tbl|public.users",
+        "n|sch|public",
+        "n|col|public.vendor_settlements.approved_by",
+        "n|col|public.users.id",
+        "e|uniqueness|public.users.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "vendor_settlements"
+      ],
+      "writes": [
+        "s|fk|public.vendor_settlements.vendor_settlements_paid_by_users_id_fkey",
+        "n|fk|public.vendor_settlements.vendor_settlements_paid_by_users_id_fkey",
+        "e|fk|public.vendor_settlements.vendor_settlements_paid_by_users_id_fkey",
+        "n|con|public.vendor_settlements.vendor_settlements_paid_by_users_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.vendor_settlements",
+        "n|sch|public",
+        "n|tbl|public.users",
+        "n|sch|public",
+        "n|col|public.vendor_settlements.paid_by",
+        "n|col|public.users.id",
+        "e|uniqueness|public.users.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "vendor_earnings",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "vendor_settlements",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "earning_status",
+        "values": [
+          "pending",
+          "on_hold",
+          "in_settlement",
+          "settled"
+        ],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "settlement_status",
+        "values": [
+          "draft",
+          "approved",
+          "paid",
+          "cancelled"
+        ],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "vendor_earnings",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "vendor_earnings",
+        "name": "booking_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "vendor_earnings",
+        "name": "vendor_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "vendor_earnings",
+        "name": "invoice_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "vendor_earnings",
+        "name": "fare_paise",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "vendor_earnings",
+        "name": "reimbursements_paise",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "vendor_earnings",
+        "name": "commission_paise",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "vendor_earnings",
+        "name": "payout_paise",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "vendor_earnings",
+        "name": "terms",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "vendor_earnings",
+        "name": "status",
+        "type": "earning_status",
+        "typeSchema": "public",
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'pending'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "vendor_earnings",
+        "name": "settlement_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "vendor_earnings",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "vendor_earnings",
+        "name": "updated_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "vendor_settlements",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "vendor_settlements",
+        "name": "reference",
+        "type": "varchar(20)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "vendor_settlements",
+        "name": "vendor_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "vendor_settlements",
+        "name": "up_to",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "vendor_settlements",
+        "name": "earnings_count",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "vendor_settlements",
+        "name": "payout_paise",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "vendor_settlements",
+        "name": "bank",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "vendor_settlements",
+        "name": "status",
+        "type": "settlement_status",
+        "typeSchema": "public",
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'draft'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "vendor_settlements",
+        "name": "created_by",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "vendor_settlements",
+        "name": "approved_by",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "vendor_settlements",
+        "name": "approved_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "vendor_settlements",
+        "name": "paid_by",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "vendor_settlements",
+        "name": "paid_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "vendor_settlements",
+        "name": "payment_reference",
+        "type": "varchar(64)",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "vendor_settlements",
+        "name": "notes",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "vendor_settlements",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "vendor_settlements",
+        "name": "updated_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "vendor_earnings",
+        "name": "vendor_earnings_vendor_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "vendor_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "status",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "vendor_earnings",
+        "name": "vendor_earnings_settlement_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "settlement_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "vendor_settlements",
+        "name": "vendor_settlements_vendor_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "vendor_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "status",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "vendor_earnings",
+        "name": "vendor_earnings_booking_id_bookings_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "booking_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "bookings",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "RESTRICT",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "vendor_earnings",
+        "name": "vendor_earnings_vendor_id_vendors_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "vendor_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "vendors",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "RESTRICT",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "vendor_earnings",
+        "name": "vendor_earnings_invoice_id_invoices_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "invoice_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "invoices",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "RESTRICT",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "vendor_settlements",
+        "name": "vendor_settlements_vendor_id_vendors_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "vendor_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "vendors",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "RESTRICT",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "vendor_settlements",
+        "name": "vendor_settlements_created_by_users_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "created_by"
+        ],
+        "schemaTo": "public",
+        "tableTo": "users",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "vendor_settlements",
+        "name": "vendor_settlements_approved_by_users_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "approved_by"
+        ],
+        "schemaTo": "public",
+        "tableTo": "users",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "vendor_settlements",
+        "name": "vendor_settlements_paid_by_users_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "paid_by"
+        ],
+        "schemaTo": "public",
+        "tableTo": "users",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "vendor_earnings",
+        "name": "vendor_earnings_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "vendor_settlements",
+        "name": "vendor_settlements_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "vendor_earnings",
+        "name": "vendor_earnings_booking_id_key",
+        "nameExplicit": false,
+        "columns": [
+          "booking_id"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "vendor_settlements",
+        "name": "vendor_settlements_reference_key",
+        "nameExplicit": false,
+        "columns": [
+          "reference"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    }
+  ]
+}
