@@ -48,6 +48,7 @@ import { fareView } from '../pricing/pricing.service.js';
 import { istDate } from '../quotes/trip-days.js';
 import { SettingsService } from '../settings/settings.service.js';
 import { VendorsService } from '../vendors/vendors.service.js';
+import { cancelTrip, upsertTripForAssignment } from '../trips/trip-records.js';
 import { tripsOverlap } from './dispatch-rules.js';
 
 type Tx = PgAsyncDatabase<any, any>;
@@ -928,6 +929,12 @@ export class DispatchService implements OnModuleInit, OnModuleDestroy {
       vehicleId: input.vehicleId,
       assignedBy: user.id,
     });
+    await upsertTripForAssignment(tx, {
+      bookingId: booking.id,
+      driverId: input.driverId,
+      vehicleId: input.vehicleId,
+      actorUserId: user.id,
+    });
     await recordAudit(tx, {
       action: reason ? 'dispatch.reassign' : 'dispatch.assign',
       module: 'dispatch',
@@ -953,6 +960,7 @@ export class DispatchService implements OnModuleInit, OnModuleDestroy {
           eq(driverAssignments.isActive, true),
         ),
       );
+    await cancelTrip(tx, bookingId, reason);
   }
 
   private async lockOffer(tx: Tx, offerId: string, vendorId: string) {

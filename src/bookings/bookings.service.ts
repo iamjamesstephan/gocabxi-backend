@@ -23,11 +23,13 @@ import {
   payments,
   quotes,
   serviceTypes,
+  trips,
   vehicles,
   type Booking,
 } from '../database/schema.js';
 import { fareView } from '../pricing/pricing.service.js';
 import { RefundsService } from '../refunds/refunds.service.js';
+import { cancelTrip, tripSummary } from '../trips/trip-records.js';
 import type { QuoteOption } from '../quotes/quotes.service.js';
 import { normalizeEmail, normalizeMobile } from '../users/contact.js';
 import {
@@ -220,10 +222,13 @@ export class BookingsService {
           : desc(bookings.pickupAt),
       )
       .limit(100);
-    const assigned = await this.assignmentsFor(rows.map((r) => r.booking.id));
+    const ids = rows.map((r) => r.booking.id);
+    const assigned = await this.assignmentsFor(ids);
+    const tripsBy = await this.tripsFor(ids);
     return rows.map((r) => ({
       ...this.view(r.booking, r.serviceType),
       assignment: assigned.get(r.booking.id) ?? null,
+      trip: tripsBy.get(r.booking.id) ?? null,
     }));
   }
 
@@ -237,9 +242,11 @@ export class BookingsService {
     );
     if (!row) throw new NotFoundException('Booking not found');
     const assigned = await this.assignmentsFor([row.booking.id]);
+    const tripsBy = await this.tripsFor([row.booking.id]);
     return {
       ...this.view(row.booking, row.serviceType),
       assignment: assigned.get(row.booking.id) ?? null,
+      trip: tripsBy.get(row.booking.id) ?? null,
     };
   }
 
@@ -438,6 +445,20 @@ export class BookingsService {
     return { ...booking, status: to };
   }
 
+  /** Trip status (and start code until started) of each booking, for its customer. */
+  private async tripsFor(bookingIds: string[]) {
+    const out = new Map<string, ReturnType<typeof tripSummary>>();
+    if (bookingIds.length === 0) return out;
+    const rows = await this.db
+      .select()
+      .from(trips)
+      .where(inArray(trips.bookingId, bookingIds));
+    for (const t of rows) {
+      if (t.status !== 'cancelled') out.set(t.bookingId, tripSummary(t));
+    }
+    return out;
+  }
+
   /** The active driver and vehicle of each booking (DISP-007). */
   async assignmentsFor(bookingIds: string[]) {
     const out = new Map<
@@ -580,6 +601,7 @@ export class BookingsService {
           eq(driverAssignments.isActive, true),
         ),
       );
+    await cancelTrip(tx, booking.id, 'Booking cancelled');
     await tx
       .update(bookings)
       .set({

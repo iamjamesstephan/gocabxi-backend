@@ -364,6 +364,25 @@ SRS §17: Customer → GoCabxi → eligible vendor → vendor accepts → vendor
 6. Customers see the assigned driver and vehicle on their booking; drivers see their trips with the
    passenger's contact at `GET /api/v1/driver/trips`. Cancelling withdraws the offer and frees the driver.
 
+### Trips (driver app)
+
+SRS §18: the trip is kept apart from the booking (`trips`, `trip_events`) and linked by the booking.
+
+- Assigning a driver creates (or, on reassignment, resets) the trip with a **4-digit start code** shown
+  only to the customer on their booking (`trip.startOtp`, until the trip starts).
+- Driver (`/api/v1/driver/trips/{reference}/…`, only the assigned driver): `confirm` → `en-route` →
+  `arrived` (booking `driver_reached`) → `start` `{ otp, odometerKm? }` (booking `trip_started`; 5 wrong
+  codes return 429 and Operations must start it) → `complete` `{ odometerKm | actualKm, waitingMinutes,
+  toll, parking, otherExpenses, notes }` (booking `trip_completed`; actual km from the odometer
+  difference). `exception` `{ type: breakdown | delay | customer_issue | accident | other, note }` flags
+  the trip for Operations. Steps accept optional `latitude` / `longitude`; every step is an event.
+- Driver availability follows: `on_trip` on start, `available` on completion.
+- Operations: `GET /api/v1/admin/trips?status=&openException=true`, `GET /api/v1/admin/bookings/{ref}/trip`
+  (`dispatch.view`); `…/trip/resolve-exception`, `…/trip/start` and `…/trip/complete` with a reason
+  (`bookings.edit`, audited).
+- Releasing, reassigning or cancelling before the start cancels the trip.
+- Not yet: live location tracking, final fare adjustment from actual km/waiting/expenses, invoices.
+
 ### Test checkout page
 
 With `TEST_CHECKOUT_ENABLED=true`, `GET /test-checkout` serves `tools/test-checkout.html`: OTP sign-in →

@@ -1306,3 +1306,87 @@ export const driverAssignments = pgTable(
     index('driver_assignments_vehicle_idx').on(t.vehicleId, t.isActive),
   ],
 );
+
+// ---------------------------------------------------------------------------
+// Trips (SRS §18; DRV-APP-003..011): operational state, linked to the booking
+// ---------------------------------------------------------------------------
+
+export const tripStatus = pgEnum('trip_status', [
+  'assigned',
+  'confirmed',
+  'en_route',
+  'arrived',
+  'started',
+  'completed',
+  'cancelled',
+]);
+
+export const trips = pgTable(
+  'trips',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    bookingId: uuid('booking_id')
+      .notNull()
+      .unique()
+      .references(() => bookings.id, { onDelete: 'restrict' }),
+    driverId: uuid('driver_id')
+      .notNull()
+      .references(() => drivers.id, { onDelete: 'restrict' }),
+    vehicleId: uuid('vehicle_id')
+      .notNull()
+      .references(() => vehicles.id, { onDelete: 'restrict' }),
+    status: tripStatus('status').notNull().default('assigned'),
+    /** 4 digits the customer gives the driver to start (DRV-APP-007). Shown only to the customer. */
+    startOtp: varchar('start_otp', { length: 4 }).notNull(),
+    startOtpAttempts: integer('start_otp_attempts').notNull().default(0),
+    confirmedAt: timestamp('confirmed_at', { withTimezone: true }),
+    enRouteAt: timestamp('en_route_at', { withTimezone: true }),
+    arrivedAt: timestamp('arrived_at', { withTimezone: true }),
+    startedAt: timestamp('started_at', { withTimezone: true }),
+    completedAt: timestamp('completed_at', { withTimezone: true }),
+    startOdometerKm: integer('start_odometer_km'),
+    endOdometerKm: integer('end_odometer_km'),
+    /** Distance actually driven (odometer difference, or as reported). */
+    actualKm: doublePrecision('actual_km'),
+    waitingMinutes: integer('waiting_minutes'),
+    /** Expenses paid during the trip (DRV-APP-011), in paise. */
+    tollPaise: integer('toll_paise'),
+    parkingPaise: integer('parking_paise'),
+    otherExpensesPaise: integer('other_expenses_paise'),
+    completionNotes: text('completion_notes'),
+    /** An open exception (breakdown, delay…) waiting for Operations. */
+    hasOpenException: boolean('has_open_exception').notNull().default(false),
+    ...timestamps,
+  },
+  (t) => [
+    index('trips_driver_idx').on(t.driverId, t.status),
+    index('trips_exception_idx')
+      .on(t.hasOpenException)
+      .where(sql`${t.hasOpenException}`),
+  ],
+);
+
+export type Trip = typeof trips.$inferSelect;
+
+/** Everything that happened on a trip, with where and who (SRS §18, OPS-002). */
+export const tripEvents = pgTable(
+  'trip_events',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tripId: uuid('trip_id')
+      .notNull()
+      .references(() => trips.id, { onDelete: 'cascade' }),
+    type: varchar('type', { length: 40 }).notNull(),
+    latitude: doublePrecision('latitude'),
+    longitude: doublePrecision('longitude'),
+    note: text('note'),
+    actorUserId: uuid('actor_user_id').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    actorType: varchar('actor_type', { length: 20 }).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [index('trip_events_trip_idx').on(t.tripId, t.createdAt)],
+);
