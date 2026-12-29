@@ -468,6 +468,27 @@ service type stay the same (for those, cancel and book again).
   at `GET /bookings/{reference}/changes` (customers) and `GET /admin/bookings/{reference}/changes`
   (staff), and in the audit log.
 
+### Trip ratings
+
+SRS CUS-APP-009 and DRV-MGT-009.
+
+- **Customers:** `GET /api/v1/ratings/options` lists the aspects and tags.
+  `PUT /api/v1/bookings/{reference}/rating` `{ stars, aspects?, tags?, comment? }` rates a completed trip,
+  or changes the rating, within 14 days of the trip ending; `GET …/rating` shows it and whether it can still
+  be rated. Stars are 1–5; aspects (driver behaviour, punctuality, safe driving, cleanliness, value for money)
+  are optional 1–5 scores; tags are quick chips such as *On time* or *Late pickup*.
+- **Low ratings:** 2 stars or fewer opens a high-priority support ticket (category Driver) for the customer,
+  with the tags and comment, once per trip. The customer follows it under Support.
+- **Drivers:** `GET /api/v1/driver/performance`: trips assigned, completed and cancelled, completion rate,
+  on-time arrival rate (within 10 minutes of pickup), km, incidents, average rating with its 1–5
+  distribution, and recent comments without the customer's name.
+- **Vendors:** `GET /api/v1/vendor/ratings` (`drivers.view`): average, distribution, per-driver averages
+  and low ratings, and recent comments. Ratings also show in the vendor dashboard and the drivers and vendors
+  reports.
+- **Support** (GoCabxi staff): `GET /api/v1/admin/ratings` (`support.view`; `maxStars`, `driverId`,
+  `vendorId`, `hidden`, `from`, `to`) and `POST /api/v1/admin/ratings/{id}/hide` `{ reason }` or
+  `…/restore` (`support.edit`, audited). A hidden rating is left out of every average and can't be edited.
+
 ### Customer support
 
 Tickets (SRS §22) are raised by customers, drivers and vendor users from their apps, or by staff for a

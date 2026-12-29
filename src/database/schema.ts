@@ -1732,3 +1732,59 @@ export const bookingChanges = pgTable(
   },
   (t) => [index('booking_changes_booking_idx').on(t.bookingId, t.createdAt)],
 );
+
+// ---------------------------------------------------------------------------
+// Trip ratings (SRS CUS-APP-009, DRV-MGT-009)
+// ---------------------------------------------------------------------------
+
+/**
+ * The customer's rating of a completed trip: overall stars, optional scores
+ * per aspect, tags and a comment. Tied to the driver, vehicle and vendor who
+ * did the trip. Support can hide one (abusive or unfair); hidden ratings
+ * don't count in averages.
+ */
+export const tripRatings = pgTable(
+  'trip_ratings',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    bookingId: uuid('booking_id')
+      .notNull()
+      .unique()
+      .references(() => bookings.id, { onDelete: 'cascade' }),
+    customerUserId: uuid('customer_user_id')
+      .notNull()
+      .references(() => users.id),
+    driverId: uuid('driver_id').references(() => drivers.id, {
+      onDelete: 'set null',
+    }),
+    vehicleId: uuid('vehicle_id').references(() => vehicles.id, {
+      onDelete: 'set null',
+    }),
+    vendorId: uuid('vendor_id').references(() => vendors.id, {
+      onDelete: 'set null',
+    }),
+    stars: integer('stars').notNull(),
+    /** e.g. { punctuality: 4, cleanliness: 5 } */
+    aspects: jsonb('aspects').notNull().default({}),
+    tags: jsonb('tags').notNull().default([]),
+    comment: text('comment'),
+    /** Opened automatically for a low rating. */
+    supportTicketId: uuid('support_ticket_id').references(
+      () => supportTickets.id,
+      { onDelete: 'set null' },
+    ),
+    hiddenAt: timestamp('hidden_at', { withTimezone: true }),
+    hiddenBy: uuid('hidden_by').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    hiddenReason: text('hidden_reason'),
+    ...timestamps,
+  },
+  (t) => [
+    check('trip_ratings_stars_check', sql`${t.stars} between 1 and 5`),
+    index('trip_ratings_driver_idx').on(t.driverId, t.createdAt),
+    index('trip_ratings_vendor_idx').on(t.vendorId, t.createdAt),
+  ],
+);
+
+export type TripRating = typeof tripRatings.$inferSelect;

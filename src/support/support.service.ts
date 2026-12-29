@@ -126,7 +126,15 @@ export class SupportService implements OnModuleInit, OnModuleDestroy {
   }
 
   /** SUP-001/002: from the app, optionally about one of the person's bookings. */
-  async raise(user: AuthUser, input: CreateTicketInput) {
+  /**
+   * A ticket from the customer, driver or vendor app. `opts.priority` is for
+   * the platform's own tickets (e.g. a low rating); the apps can't set it.
+   */
+  async raise(
+    user: AuthUser,
+    input: CreateTicketInput,
+    opts: { priority?: Priority } = {},
+  ) {
     const { via, vendorId } = raiserOf(user);
     const number = await this.db.transaction(async (tx) => {
       const bookingId = input.bookingReference
@@ -140,7 +148,7 @@ export class SupportService implements OnModuleInit, OnModuleDestroy {
           (bookingId ? await this.vendorOfBooking(tx, bookingId) : null),
         bookingId,
         category: input.category,
-        priority: 'medium', // staff set the priority
+        priority: opts.priority ?? 'medium', // otherwise staff set it
         subject: input.subject,
         createdBy: user.id,
       });

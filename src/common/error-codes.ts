@@ -16,6 +16,7 @@ export const ERROR_CODES: Readonly<Record<string, string>> = {
   'A reason is required to release a booking': 'REASON_REQUIRED',
   'A referenced record was not found': 'REFERENCE_NOT_FOUND',
   'A refund on this booking is still pending': 'REFUND_PENDING',
+  'A trip can be rated once it is completed': 'TRIP_NOT_COMPLETED',
   'A vehicle with this registration number already exists': 'VEHICLE_EXISTS',
   'Accept the offer first': 'OFFER_NOT_ACCEPTED',
   'Booking not found': 'BOOKING_NOT_FOUND',
@@ -60,6 +61,7 @@ export const ERROR_CODES: Readonly<Record<string, string>> = {
     'STAFF_USE_ADMIN_PORTAL',
   'Pricing rule not found': 'PRICING_RULE_NOT_FOUND',
   'Quote not found': 'QUOTE_NOT_FOUND',
+  'Rating not found': 'RATING_NOT_FOUND',
   'Refund not found': 'REFUND_NOT_FOUND',
   'Resolve the ticket first, or close it with another reason':
     'TICKET_NOT_RESOLVED',
@@ -102,6 +104,9 @@ export const ERROR_CODES: Readonly<Record<string, string>> = {
   'This booking is not awaiting payment': 'BOOKING_NOT_AWAITING_PAYMENT',
   'This quote has already been booked': 'QUOTE_ALREADY_BOOKED',
   'This quote has expired. Get a new quote.': 'QUOTE_EXPIRED',
+  'This rating is already hidden': 'RATING_ALREADY_HIDDEN',
+  'This rating is not hidden': 'RATING_NOT_HIDDEN',
+  'This rating was removed by GoCabxi; contact support': 'RATING_HIDDEN',
   'This service is not available': 'SERVICE_NOT_AVAILABLE',
   'This service is not available in the pickup city':
     'SERVICE_NOT_AVAILABLE_IN_CITY',
@@ -170,6 +175,7 @@ export const ERROR_CODES: Readonly<Record<string, string>> = {
   'returnAt is required for a round trip': 'RETURN_TIME_REQUIRED',
   'returnAt must be a date and time': 'INVALID_RETURN_TIME',
   'returnAt must be after pickupAt': 'RETURN_BEFORE_PICKUP',
+  'stars must be a whole number from 1 to 5': 'INVALID_RATING',
   'upTo cannot be in the future': 'DATE_IN_FUTURE',
   "vehicleCategoryId must be one of the vendor's vehicle categories":
     'VEHICLE_CATEGORY_NOT_OFFERED',
@@ -249,6 +255,11 @@ export const ERROR_CODE_PATTERNS: readonly (readonly [
     'ASSIGNMENT_CLASH',
   ],
   [
+    '${key} must be a whole number from 1 to 5',
+    /^.+ must be a whole number from 1 to 5$/,
+    'INVALID_RATING',
+  ],
+  [
     'A vehicle category named "${body.name.trim()}" exists',
     /^A vehicle category named ".+" exists$/,
     'VEHICLE_CATEGORY_EXISTS',
@@ -277,6 +288,11 @@ export const ERROR_CODE_PATTERNS: readonly (readonly [
     '${name} must be a date like 2026-12-01',
     /^.+ must be a date like 2026-12-01$/,
     'INVALID_DATE',
+  ],
+  [
+    'Trips can be rated within ${RATING_WINDOW_DAYS} days',
+    /^Trips can be rated within .+ days$/,
+    'RATING_WINDOW_CLOSED',
   ],
   [
     'A ${vendor.status} vendor cannot be submitted',
@@ -338,6 +354,11 @@ export const ERROR_CODE_PATTERNS: readonly (readonly [
     /^report must be one of .+$/,
     'UNKNOWN_REPORT',
   ],
+  [
+    "Unknown aspect ${key}; use ${[...ASPECT_KEYS].join(', ')}",
+    /^Unknown aspect .+; use .+$/,
+    'UNKNOWN_RATING_ASPECT',
+  ],
   ['${name} must be an ISO date', /^.+ must be an ISO date$/, 'INVALID_DATE'],
   ['${which} city is not served', /^.+ city is not served$/, 'CITY_NOT_SERVED'],
   [
@@ -363,6 +384,7 @@ export const ERROR_CODE_PATTERNS: readonly (readonly [
     /^₹.+ is still due$/,
     'BALANCE_DUE',
   ],
+  ['Unknown tag ${tag}', /^Unknown tag .+$/, 'UNKNOWN_RATING_TAG'],
   [
     '"${body.name.trim()}, ${body.state.trim()}" exists',
     /^".+, .+" exists$/,

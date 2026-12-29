@@ -312,7 +312,8 @@ export class ReportsService {
         coalesce(o.within_time, 0)::int as within_time, o.avg_response_minutes::float8 as avg_response_minutes,
         coalesce(a.assigned, 0)::int as assigned, coalesce(a.completed, 0)::int as completed,
         coalesce(a.cancelled, 0)::int as cancelled, coalesce(a.reassigned_away, 0)::int as reassigned_away,
-        coalesce(e.payout, 0)::float8 as payout, coalesce(e.commission, 0)::float8 as commission
+        coalesce(e.payout, 0)::float8 as payout, coalesce(e.commission, 0)::float8 as commission,
+        rt.rating, coalesce(rt.ratings, 0)::int as ratings
       from vendors v
       left join (
         select vendor_id, count(*) as offers,
@@ -341,6 +342,12 @@ export class ReportsService {
           from vendor_earnings e join invoices i on i.id = e.invoice_id
          where i.issued_at >= ${p.start} and i.issued_at < ${p.end} group by e.vendor_id
       ) e on e.vendor_id = v.id
+      left join (
+        select vendor_id, avg(stars)::float8 as rating, count(*)::int as ratings
+          from trip_ratings
+         where hidden_at is null and created_at >= ${p.start} and created_at < ${p.end}
+         group by vendor_id
+      ) rt on rt.vendor_id = v.id
       ${only}
       order by coalesce(o.offers, 0) desc, v.display_name`);
     return {
@@ -369,6 +376,8 @@ export class ReportsService {
           completionRate: rate(n(r.completed), n(r.assigned)),
           cancellationRate: rate(n(r.cancelled), n(r.assigned)),
           reassignedAway: n(r.reassigned_away),
+          rating: r.rating === null ? null : Math.round(n(r.rating) * 10) / 10,
+          ratings: n(r.ratings),
           payout: money(r.payout),
           commission: money(r.commission),
         };
@@ -384,6 +393,7 @@ export class ReportsService {
              v.display_name as vendor,
              coalesce(a.assigned, 0)::int as assigned, coalesce(a.completed, 0)::int as completed,
              coalesce(a.cancelled, 0)::int as cancelled, coalesce(x.incidents, 0)::int as incidents,
+             rt.rating, coalesce(rt.ratings, 0)::int as ratings,
              coalesce(a.km, 0)::float8 as km
         from drivers d
         join vendors v on v.id = d.vendor_id
@@ -403,6 +413,12 @@ export class ReportsService {
            where ev.type = 'exception' and ev.created_at >= ${p.start} and ev.created_at < ${p.end}
            group by t.driver_id
         ) x on x.driver_id = d.id
+      left join (
+        select driver_id, avg(stars)::float8 as rating, count(*)::int as ratings
+          from trip_ratings
+         where hidden_at is null and created_at >= ${p.start} and created_at < ${p.end}
+         group by driver_id
+      ) rt on rt.driver_id = d.id
         ${only}
         order by coalesce(a.completed, 0) desc, d.full_name`);
     return {
@@ -419,8 +435,9 @@ export class ReportsService {
         completionRate: rate(n(r.completed), n(r.assigned)),
         incidents: n(r.incidents),
         km: Math.round(n(r.km)),
-        // Ratings come with trip ratings (not built yet).
-        rating: null,
+        // Customer ratings given in the period (hidden ones excluded).
+        rating: r.rating === null ? null : Math.round(n(r.rating) * 10) / 10,
+        ratings: n(r.ratings),
       })),
     };
   }
@@ -700,6 +717,10 @@ export class ReportsService {
             and offered_at >= ${start} and offered_at < ${end})::int as offers,
           (select count(*) from booking_offers where vendor_id = ${vendorId} and status in ('accepted', 'rejected', 'expired')
             and offered_at >= ${start} and offered_at < ${end})::int as decided,
+          (select avg(stars) from trip_ratings where vendor_id = ${vendorId} and hidden_at is null
+            and created_at >= ${start} and created_at < ${end})::float8 as rating,
+          (select count(*) from trip_ratings where vendor_id = ${vendorId} and hidden_at is null
+            and created_at >= ${start} and created_at < ${end})::int as ratings,
           (select count(*) from driver_assignments da join trips t on t.booking_id = da.booking_id
             where da.vendor_id = ${vendorId} and da.is_active and t.status in ('assigned', 'confirmed', 'en_route', 'arrived'))::int as upcoming,
           (select count(*) from driver_assignments da join trips t on t.booking_id = da.booking_id
@@ -776,7 +797,8 @@ export class ReportsService {
         assignmentSuccessRate: rate(n(b.assigned), n(b.accepted)),
         cancellationRate: rate(n(b.cancelled), n(b.assigned)),
         completedTrips: n(b.completed),
-        rating: null,
+        rating: b.rating === null ? null : Math.round(n(b.rating) * 10) / 10,
+        ratings: n(b.ratings),
       },
     };
   }
