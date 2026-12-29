@@ -70,7 +70,6 @@ describe('Reports and dashboard (e2e)', () => {
   let superAdmin: string;
   let ops: string;
   let finance: string;
-  let finance2: string;
   let vendorId: string;
   let vendorToken: string;
   let pair: { driverId: string; vehicleId: string; token: string };
@@ -242,7 +241,6 @@ describe('Reports and dashboard (e2e)', () => {
     superAdmin = await staff('+919000001101', 'super_admin');
     ops = await staff('+919000001102', 'operations_executive');
     finance = await staff('+919000001103', 'finance');
-    finance2 = await staff('+919000001104', 'finance');
     customer = await otpSignIn('+919000001110', 'Ravi Kumar');
     other = await otpSignIn('+919000001111', 'Meena');
 
@@ -346,7 +344,6 @@ describe('Reports and dashboard (e2e)', () => {
   });
 
   let completed: string;
-  let unpaid: string;
   let cancelled: string;
   const today = istDate(new Date());
 
@@ -367,14 +364,12 @@ describe('Reports and dashboard (e2e)', () => {
         pickupAt: new Date(Date.now() + hours * 3_600_000).toISOString(),
       })
       .expect(201);
-    unpaid = (
-      await as(other)
-        .post('/api/v1/bookings', {
-          quoteId: quote.body.id,
-          vehicleCategoryId: sedan,
-        })
-        .expect(201)
-    ).body.reference;
+    await as(other)
+      .post('/api/v1/bookings', {
+        quoteId: quote.body.id,
+        vehicleCategoryId: sedan,
+      })
+      .expect(201);
     const quote2 = await http()
       .post('/api/v1/quotes')
       .send({

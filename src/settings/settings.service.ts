@@ -17,6 +17,10 @@ export const SETTING_DEFAULTS = {
   'pricing.night_end': '06:00',
   /** Minutes a vendor has to accept or reject a booking offer (SRS BKG-007). */
   'dispatch.vendor_response_minutes': 15,
+  /** Customers can reschedule until this many hours before pickup (SRS CAN-005). */
+  'bookings.reschedule_cutoff_hours': 4,
+  /** How many times a customer can reschedule one booking. */
+  'bookings.max_reschedules': 2,
   /** Km over the billable distance not charged as extra km (odometer variance). */
   'billing.extra_km_tolerance_km': 5,
   /** The invoicing company (GST tax invoice). Invoices wait until legal name, GSTIN and state are set. */
@@ -47,6 +51,8 @@ const FIELDS = [
   { field: 'nightEnd', key: 'pricing.night_end' },
   { field: 'vendorResponseMinutes', key: 'dispatch.vendor_response_minutes' },
   { field: 'extraKmToleranceKm', key: 'billing.extra_km_tolerance_km' },
+  { field: 'rescheduleCutoffHours', key: 'bookings.reschedule_cutoff_hours' },
+  { field: 'maxReschedules', key: 'bookings.max_reschedules' },
   { field: 'companyLegalName', key: 'company.legal_name' },
   { field: 'companyGstin', key: 'company.gstin' },
   { field: 'companyAddress', key: 'company.address' },
@@ -80,6 +86,8 @@ export interface SettingsView {
   nightEnd: string;
   vendorResponseMinutes: number;
   extraKmToleranceKm: number;
+  rescheduleCutoffHours: number;
+  maxReschedules: number;
   companyLegalName: string;
   companyGstin: string;
   companyAddress: string;
@@ -118,6 +126,16 @@ export class SettingsService {
 
   async extraKmToleranceKm(db?: PgAsyncDatabase<any, any>): Promise<number> {
     return (await this.read(db))['billing.extra_km_tolerance_km'];
+  }
+
+  async reschedulePolicy(
+    db?: PgAsyncDatabase<any, any>,
+  ): Promise<{ cutoffHours: number; maxReschedules: number }> {
+    const v = await this.read(db);
+    return {
+      cutoffHours: v['bookings.reschedule_cutoff_hours'],
+      maxReschedules: v['bookings.max_reschedules'],
+    };
   }
 
   /** The invoicing company, or null until legal name, GSTIN and state are set. */

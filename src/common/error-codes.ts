@@ -19,6 +19,7 @@ export const ERROR_CODES: Readonly<Record<string, string>> = {
   'A vehicle with this registration number already exists': 'VEHICLE_EXISTS',
   'Accept the offer first': 'OFFER_NOT_ACCEPTED',
   'Booking not found': 'BOOKING_NOT_FOUND',
+  'Bookings cannot be rescheduled online; contact support': 'RESCHEDULE_LIMIT',
   'Cancellation policy not found': 'CANCELLATION_POLICY_NOT_FOUND',
   'Category not found': 'TICKET_CATEGORY_NOT_FOUND',
   'City not found': 'CITY_NOT_FOUND',
@@ -37,6 +38,7 @@ export const ERROR_CODES: Readonly<Record<string, string>> = {
   'No invoice yet for this booking': 'INVOICE_NOT_ISSUED',
   'No pricing rule applies to this trip': 'NO_PRICING_RULE',
   'Nothing is due on this booking': 'NOTHING_DUE',
+  'Nothing to change': 'NOTHING_TO_CHANGE',
   'Nothing to settle for this vendor': 'NOTHING_TO_SETTLE',
   'Offer not found': 'OFFER_NOT_FOUND',
   'One or more cityIds were not found': 'CITY_NOT_FOUND',
@@ -70,6 +72,7 @@ export const ERROR_CODES: Readonly<Record<string, string>> = {
     'SETTLEMENT_SAME_APPROVER',
   'That booking belongs to another customer': 'BOOKING_OTHER_CUSTOMER',
   "That driver isn't in this vendor's pool": 'DRIVER_NOT_IN_VENDOR',
+  'That is the booked time already': 'SAME_TIME',
   'That mobile already belongs to a vendor': 'MOBILE_BELONGS_TO_VENDOR',
   'That mobile belongs to a GoCabxi staff account': 'MOBILE_BELONGS_TO_STAFF',
   'That mobile is already registered as a driver': 'DRIVER_MOBILE_EXISTS',
@@ -78,6 +81,8 @@ export const ERROR_CODES: Readonly<Record<string, string>> = {
   'That vehicle is not mapped to this driver': 'VEHICLE_NOT_MAPPED',
   "That vehicle isn't in this vendor's fleet": 'VEHICLE_NOT_IN_VENDOR',
   'The bank transfer reference is required': 'PAYMENT_REFERENCE_REQUIRED',
+  'The booking changed meanwhile; try again': 'BOOKING_CHANGED',
+  'The driver is already on the way; contact support': 'DRIVER_ON_THE_WAY',
   "The driver's vendor is not active": 'VENDOR_NOT_ACTIVE',
   'The final fare cannot be negative': 'FINAL_FARE_NEGATIVE',
   'The final fare is not ready': 'FINAL_FARE_NOT_READY',
@@ -104,9 +109,12 @@ export const ERROR_CODES: Readonly<Record<string, string>> = {
   'This ticket is closed; raise a new one': 'TICKET_CLOSED',
   'This ticket is closed; reopen it first': 'TICKET_CLOSED',
   'This trip has no open exception': 'TRIP_NO_OPEN_EXCEPTION',
+  'This vehicle cannot be booked for that time': 'VEHICLE_NOT_PRICED',
   'This vendor cannot take bookings now': 'VENDOR_CANNOT_TAKE_BOOKINGS',
   'This vendor is deactivated': 'VENDOR_DEACTIVATED',
   'Ticket not found': 'TICKET_NOT_FOUND',
+  'To change the number of passengers, contact support':
+    'PASSENGERS_STAFF_ONLY',
   'Too many OTP requests. Try again later.': 'OTP_RATE_LIMITED',
   'Too many failed sign-in attempts. Try again later.': 'SIGN_IN_RATE_LIMITED',
   'Too many quote requests. Try again shortly.': 'QUOTE_RATE_LIMITED',
@@ -153,10 +161,14 @@ export const ERROR_CODES: Readonly<Record<string, string>> = {
     'INVALID_MOBILE',
   'passengerName is required': 'PASSENGER_NAME_REQUIRED',
   'pickup.cityId is required': 'PICKUP_CITY_REQUIRED',
+  'pickupAt must be a date and time, e.g. 2026-12-31T07:00:00+05:30':
+    'INVALID_PICKUP_TIME',
   'registrationNumber must be like TN 01 AB 1234 or 22 BH 1234 AA':
     'INVALID_REGISTRATION_NUMBER',
   'resolutionMinutes cannot be less than responseMinutes': 'SLA_INVALID',
+  'returnAt is only for round trips': 'RETURN_ONLY_ROUND_TRIP',
   'returnAt is required for a round trip': 'RETURN_TIME_REQUIRED',
+  'returnAt must be a date and time': 'INVALID_RETURN_TIME',
   'returnAt must be after pickupAt': 'RETURN_BEFORE_PICKUP',
   'upTo cannot be in the future': 'DATE_IN_FUTURE',
   "vehicleCategoryId must be one of the vendor's vehicle categories":
@@ -177,6 +189,26 @@ export const ERROR_CODE_PATTERNS: readonly (readonly [
     'VENDOR_FIELDS_LOCKED',
   ],
   [
+    'This booking has been rescheduled ${n} times already; contact support',
+    /^This booking has been rescheduled .+ times already; contact support$/,
+    'RESCHEDULE_LIMIT',
+  ],
+  [
+    'This vehicle seats ${category.seats}; choose a bigger vehicle by rebooking',
+    /^This vehicle seats .+; choose a bigger vehicle by rebooking$/,
+    'TOO_MANY_PASSENGERS',
+  ],
+  [
+    'Rescheduling closes ${policy.cutoffHours} hours before pickup; contact support',
+    /^Rescheduling closes .+ hours before pickup; contact support$/,
+    'RESCHEDULE_CLOSED',
+  ],
+  [
+    'The new pickup must be at least ${policy.cutoffHours} hours from now',
+    /^The new pickup must be at least .+ hours from now$/,
+    'PICKUP_TOO_SOON',
+  ],
+  [
     'A ${t.status} ticket cannot be changed; reopen it first',
     /^A .+ ticket cannot be changed; reopen it first$/,
     'TICKET_NOT_ACTIVE',
@@ -192,6 +224,11 @@ export const ERROR_CODE_PATTERNS: readonly (readonly [
     'PICKUP_TOO_SOON',
   ],
   [
+    'A booking that is ${booking.status} cannot be rescheduled',
+    /^A booking that is .+ cannot be rescheduled$/,
+    'BOOKING_NOT_RESCHEDULABLE',
+  ],
+  [
     'A booking that is ${found.status} cannot be dispatched',
     /^A booking that is .+ cannot be dispatched$/,
     'BOOKING_CANNOT_DISPATCH',
@@ -200,6 +237,11 @@ export const ERROR_CODE_PATTERNS: readonly (readonly [
     "Expired: ${check.expired.join(', ')}. Update it before approving.",
     /^Expired: .+\. Update it before approving\.$/,
     'DOCUMENTS_EXPIRED',
+  ],
+  [
+    'A booking that is ${booking.status} cannot be changed',
+    /^A booking that is .+ cannot be changed$/,
+    'BOOKING_NOT_EDITABLE',
   ],
   [
     "Cannot assign: ${clash.driverId === driver.id ? 'the driver' : 'the vehicle'} is on ${clash.booking.reference} at that time",

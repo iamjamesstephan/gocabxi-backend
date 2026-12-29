@@ -43,6 +43,8 @@ import {
   vendorVehicleCategories,
   type Booking,
   type BookingOffer,
+  trips,
+  tripEvents,
 } from '../database/schema.js';
 import { fareView } from '../pricing/pricing.service.js';
 import { istDate } from '../quotes/trip-days.js';
@@ -948,6 +950,80 @@ export class DispatchService implements OnModuleInit, OnModuleDestroy {
       },
       reason,
     });
+  }
+
+  /**
+   * After a booking's time changes (inside the caller's transaction, booking
+   * row already updated). An open offer stays with the vendor. An assigned
+   * driver keeps the trip if they and the vehicle are free at the new time and
+   * must confirm it again; otherwise the assignment ends and the vendor
+   * assigns someone else (back to vendor_accepted).
+   */
+  async afterReschedule(
+    tx: Tx,
+    booking: Booking,
+    actor: { type: 'customer' | 'staff'; user: AuthUser; reason: string },
+  ): Promise<'none' | 'driver_kept' | 'driver_released'> {
+    const [active] = await tx
+      .select()
+      .from(driverAssignments)
+      .where(
+        and(
+          eq(driverAssignments.bookingId, booking.id),
+          eq(driverAssignments.isActive, true),
+        ),
+      );
+    if (!active) return 'none';
+    const busy = await tx
+      .select({ booking: bookings, driverId: driverAssignments.driverId })
+      .from(driverAssignments)
+      .innerJoin(bookings, eq(bookings.id, driverAssignments.bookingId))
+      .where(
+        and(
+          eq(driverAssignments.isActive, true),
+          ne(driverAssignments.bookingId, booking.id),
+          or(
+            eq(driverAssignments.driverId, active.driverId),
+            eq(driverAssignments.vehicleId, active.vehicleId),
+          ),
+        ),
+      );
+    const clash = busy.find((b) => tripsOverlap(b.booking, booking));
+    if (clash) {
+      const who = clash.driverId === active.driverId ? 'driver' : 'vehicle';
+      await this.endAssignment(
+        tx,
+        booking.id,
+        `Rescheduled: the ${who} is on ${clash.booking.reference} at the new time`,
+      );
+      if (booking.status === 'driver_assigned') {
+        await this.bookingsService.move(tx, booking.id, 'vendor_accepted', {
+          ...actor,
+          reason: `Rescheduled; the ${who} is not free at the new time`,
+        });
+      }
+      return 'driver_released';
+    }
+    const [trip] = await tx
+      .update(trips)
+      .set({ status: 'assigned', confirmedAt: null })
+      .where(
+        and(
+          eq(trips.bookingId, booking.id),
+          inArray(trips.status, ['assigned', 'confirmed']),
+        ),
+      )
+      .returning({ id: trips.id });
+    if (trip) {
+      await tx.insert(tripEvents).values({
+        tripId: trip.id,
+        type: 'rescheduled',
+        note: `New pickup ${booking.pickupAt.toISOString()}: ${actor.reason}`,
+        actorUserId: actor.user.id,
+        actorType: actor.type,
+      });
+    }
+    return 'driver_kept';
   }
 
   private async endAssignment(tx: Tx, bookingId: string, reason: string) {

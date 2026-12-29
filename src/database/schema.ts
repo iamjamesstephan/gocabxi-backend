@@ -1696,3 +1696,39 @@ export const supportTicketMessages = pgTable(
 );
 
 export type SupportTicketMessage = typeof supportTicketMessages.$inferSelect;
+
+// ---------------------------------------------------------------------------
+// Booking changes (SRS CAN-005, CAN-006, ADM-004)
+// ---------------------------------------------------------------------------
+
+/**
+ * Each reschedule or edit of a booking after it was made: what changed, the
+ * fare before and after, any refund it caused, who did it and why.
+ */
+export const bookingChanges = pgTable(
+  'booking_changes',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    bookingId: uuid('booking_id')
+      .notNull()
+      .references(() => bookings.id, { onDelete: 'cascade' }),
+    /** reschedule | details */
+    kind: varchar('kind', { length: 20 }).notNull(),
+    previousValue: jsonb('previous_value').notNull(),
+    newValue: jsonb('new_value').notNull(),
+    fareBeforePaise: integer('fare_before_paise'),
+    fareAfterPaise: integer('fare_after_paise'),
+    refundId: uuid('refund_id').references(() => refunds.id, {
+      onDelete: 'set null',
+    }),
+    actorUserId: uuid('actor_user_id').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    actorType: varchar('actor_type', { length: 20 }).notNull(),
+    reason: text('reason'),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [index('booking_changes_booking_idx').on(t.bookingId, t.createdAt)],
+);

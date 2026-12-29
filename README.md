@@ -439,6 +439,35 @@ Also `GET /api/v1/admin/settlements`, `/admin/settlements/{ref}`, `/admin/vendor
 (account number masked). Money is moved outside the system (bank transfer); RazorpayX payouts can come
 later.
 
+### Rescheduling and booking changes
+
+SRS CAN-005, CAN-006 and ADM-004. The pickup time can move until the driver sets off. Route, vehicle and
+service type stay the same (for those, cancel and book again).
+
+- **Customers:** `GET /api/v1/bookings/{reference}/reschedule?pickupAt=…` shows the new fare, the
+  difference, any refund and the amount due, without changing anything. `POST …/reschedule`
+  `{ pickupAt, returnAt?, reason? }` applies it. This works until `rescheduleCutoffHours` before the
+  booked pickup (default 4), the new pickup must be at least that far ahead too, and a booking can be
+  rescheduled at most `maxReschedules` times (default 2). Super Admin changes both in
+  `PATCH /api/v1/admin/settings`. A round trip's return moves by as much as the pickup unless
+  `returnAt` is given.
+- **Fare:** priced again for the new time with the same vehicle and distance (night charge, the rule
+  in force then, trip days). Paid more than the new fare: the difference is refunded at once. Paid less:
+  the difference can be paid now (`POST /bookings/{reference}/payments` takes the amount due), or it is
+  collected with the final fare after the trip. An unpaid booking is charged the new fare.
+- **Vendor and driver:** an open offer stays with the vendor and shows the new time. An assigned driver
+  keeps the trip if they and the vehicle are free at the new time, and must confirm it again; if not, the
+  assignment ends and the booking goes back to the vendor (`vendor_accepted`) to assign someone else.
+- **Operations** (`bookings.edit`): `POST /api/v1/admin/bookings/{reference}/reschedule`
+  `{ pickupAt, returnAt?, reason, keepFare? }` with no cut-off or limit; `keepFare: true` keeps the
+  booked fare (e.g. goodwill).
+- **Details:** `PATCH /api/v1/bookings/{reference}` changes the passenger name, mobile, email and notes
+  until the trip starts; `PATCH /api/v1/admin/bookings/{reference}` (with a reason) also changes the
+  passenger count, up to the vehicle's seats.
+- **History:** every change is kept with the fare before and after, any refund, who made it and why,
+  at `GET /bookings/{reference}/changes` (customers) and `GET /admin/bookings/{reference}/changes`
+  (staff), and in the audit log.
+
 ### Customer support
 
 Tickets (SRS §22) are raised by customers, drivers and vendor users from their apps, or by staff for a

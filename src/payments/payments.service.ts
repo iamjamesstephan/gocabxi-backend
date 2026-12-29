@@ -62,6 +62,16 @@ export function paymentView(p: Payment, bookingReference?: string) {
   };
 }
 
+/** Paid, not yet travelled: a fare increase from rescheduling can be paid now. */
+const BEFORE_TRIP: string[] = [
+  'payment_confirmed',
+  'confirmed',
+  'vendor_offered',
+  'vendor_accepted',
+  'driver_assigned',
+  'driver_reached',
+];
+
 @Injectable()
 export class PaymentsService {
   private readonly logger = new Logger('Payments');
@@ -108,6 +118,13 @@ export class PaymentsService {
         throw new ConflictException('Nothing is due on this booking');
       purpose = 'balance';
       amountPaise = balancePaise;
+    } else if (BEFORE_TRIP.includes(booking.status)) {
+      // Rescheduled to a higher fare: the difference can be paid before the trip.
+      const paid = await this.billing.netPaid(this.db, booking.id);
+      if (paid >= booking.totalPaise)
+        throw new ConflictException('Nothing is due on this booking');
+      purpose = 'balance';
+      amountPaise = booking.totalPaise - paid;
     } else {
       throw new ConflictException('This booking is not awaiting payment');
     }

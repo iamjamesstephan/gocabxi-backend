@@ -56,6 +56,27 @@ export class UpdateSettingsDto {
   vendorResponseMinutes?: number;
 
   @ApiPropertyOptional({
+    example: 4,
+    description:
+      'Customers can reschedule until this many hours before pickup (Operations can at any time before the trip starts)',
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(168)
+  rescheduleCutoffHours?: number;
+
+  @ApiPropertyOptional({
+    example: 2,
+    description: 'How many times a customer can reschedule one booking',
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(10)
+  maxReschedules?: number;
+
+  @ApiPropertyOptional({
     example: 5,
     description: 'Km over the billable distance not charged as extra km',
   })

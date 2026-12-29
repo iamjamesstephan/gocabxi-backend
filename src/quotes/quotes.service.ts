@@ -30,8 +30,8 @@ import { tripDays } from './trip-days.js';
 
 /** How long a quote's fares hold (the booking must be made within it). */
 export const QUOTE_TTL_MINUTES = 15;
-const MAX_ADVANCE_DAYS = 90;
-const MAX_TRIP_DAYS = 30;
+export const MAX_ADVANCE_DAYS = 90;
+export const MAX_TRIP_DAYS = 30;
 
 /** Vehicle details stored with each option, so a quote reads the same later. */
 export interface VehicleSnapshot {

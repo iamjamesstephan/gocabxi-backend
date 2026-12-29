@@ -322,6 +322,8 @@ describe('Pricing (e2e)', () => {
         nightEnd: '06:00',
         vendorResponseMinutes: 15,
         extraKmToleranceKm: 5,
+        rescheduleCutoffHours: 4,
+        maxReschedules: 2,
         companyLegalName: '',
         companyGstin: '',
         companyAddress: '',
