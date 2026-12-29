@@ -24,7 +24,9 @@ import {
 } from '../database/schema.js';
 import { DispatchService } from '../dispatch/dispatch.service.js';
 import type { FareBreakdown } from '../pricing/fare-calculator.js';
-import { calculateFare } from '../pricing/fare-calculator.js';
+import { calculateFare, withDiscount } from '../pricing/fare-calculator.js';
+import { applyCoupons, type AppliedCoupon } from '../coupons/coupon-rules.js';
+import { CouponsService } from '../coupons/coupons.service.js';
 import {
   fareView,
   PricingService,
@@ -65,6 +67,7 @@ interface Actor {
 interface FareSnapshot {
   pricingRuleId: string;
   fare: FareBreakdown;
+  coupons?: AppliedCoupon[];
   [key: string]: unknown;
 }
 
@@ -94,6 +97,7 @@ export class ReschedulingService {
     private readonly settings: SettingsService,
     private readonly refunds: RefundsService,
     private readonly dispatch: DispatchService,
+    private readonly coupons: CouponsService,
   ) {}
 
   /** What rescheduling to this time would do. Nothing changes. */
@@ -131,6 +135,7 @@ export class ReschedulingService {
             ...snapshot,
             pricingRuleId: plan.pricingRuleId,
             fare,
+            ...(plan.coupons.length ? { coupons: plan.coupons } : {}),
             repricedAt: new Date().toISOString(),
           }
         : snapshot;
@@ -147,6 +152,9 @@ export class ReschedulingService {
         .where(eq(bookings.id, booking.id))
         .returning();
 
+      if (fare && plan.coupons.length) {
+        await this.coupons.updateDiscounts(tx, booking.id, plan.coupons);
+      }
       // Paid more than the new fare: the difference goes back now.
       const paid = await this.paidSoFar(tx, booking.id);
       let refundId: string | null = null;
@@ -407,7 +415,11 @@ export class ReschedulingService {
     booking: Booking,
     input: RescheduleInput,
     actor: Actor,
-    priced?: { fare: FareBreakdown; pricingRuleId: string },
+    priced?: {
+      fare: FareBreakdown;
+      pricingRuleId: string;
+      coupons: AppliedCoupon[];
+    },
   ) {
     const now = new Date();
     if (!(RESCHEDULABLE as readonly string[]).includes(booking.status)) {
@@ -513,13 +525,14 @@ export class ReschedulingService {
       );
     }
 
-    const { fare, pricingRuleId } =
+    const { fare, pricingRuleId, coupons } =
       priced ?? (await this.price(booking, pickupAt, days));
     return {
       pickupAt,
       returnAt,
       fare,
       pricingRuleId,
+      coupons,
       currentTotalPaise: booking.totalPaise,
       paidPaise: await this.paidSoFar(db, booking.id),
       reschedulesLeft,
@@ -553,7 +566,17 @@ export class ReschedulingService {
         hours: booking.hours ?? undefined,
       },
     );
-    return { fare, pricingRuleId: rule.id };
+    // The booking's coupons carry over, worked out on the new fare.
+    const booked = (booking.fareSnapshot as FareSnapshot).coupons ?? [];
+    if (booked.length === 0) {
+      return { fare, pricingRuleId: rule.id, coupons: [] as AppliedCoupon[] };
+    }
+    const applied = applyCoupons(booked, fare.subtotalPaise);
+    return {
+      fare: withDiscount(fare, applied.discountPaise),
+      pricingRuleId: rule.id,
+      coupons: applied.coupons,
+    };
   }
 
   private planView(

@@ -42,6 +42,7 @@ export async function recordEarning(tx: Tx, invoice: Invoice): Promise<void> {
     .select({
       vendorId: driverAssignments.vendorId,
       pickupAt: bookings.pickupAt,
+      fareSnapshot: bookings.fareSnapshot,
     })
     .from(driverAssignments)
     .innerJoin(bookings, eq(bookings.id, driverAssignments.bookingId))
@@ -53,8 +54,13 @@ export async function recordEarning(tx: Tx, invoice: Invoice): Promise<void> {
     .limit(1);
   if (!row) return; // no vendor ran it (should not happen for a completed trip)
   const terms = await termsAt(tx, row.vendorId, row.pickupAt);
+  // Coupons are GoCabxi's: the vendor is paid on the fare before the discount.
+  const discountPaise =
+    (row.fareSnapshot as { fare?: { discountPaise?: number } }).fare
+      ?.discountPaise ?? 0;
+  const farePaise = invoice.taxablePaise + discountPaise;
   const amounts = terms
-    ? vendorPayout(invoice.taxablePaise, invoice.nonTaxablePaise, terms)
+    ? vendorPayout(farePaise, invoice.nonTaxablePaise, terms)
     : { commissionPaise: 0, payoutPaise: 0 };
   await tx
     .insert(vendorEarnings)
@@ -62,7 +68,7 @@ export async function recordEarning(tx: Tx, invoice: Invoice): Promise<void> {
       bookingId: invoice.bookingId,
       vendorId: row.vendorId,
       invoiceId: invoice.id,
-      farePaise: invoice.taxablePaise,
+      farePaise,
       reimbursementsPaise: invoice.nonTaxablePaise,
       ...amounts,
       terms: terms ? termsSnapshot(terms) : null,

@@ -1788,3 +1788,94 @@ export const tripRatings = pgTable(
 );
 
 export type TripRating = typeof tripRatings.$inferSelect;
+
+// ---------------------------------------------------------------------------
+// Coupons and promotions (SRS §25, MKT-001 to MKT-007)
+// ---------------------------------------------------------------------------
+
+/**
+ * A discount code. Empty eligibility lists mean "any". Discounts are funded
+ * by GoCabxi: the vendor is paid on the fare before the discount.
+ */
+export const coupons = pgTable(
+  'coupons',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    code: varchar('code', { length: 30 }).notNull().unique(),
+    name: varchar('name', { length: 120 }).notNull(),
+    description: text('description'),
+    /** percent | fixed */
+    discountType: varchar('discount_type', { length: 10 }).notNull(),
+    percentBp: integer('percent_bp'),
+    amountPaise: integer('amount_paise'),
+    /** Cap on a percentage discount. */
+    maxDiscountPaise: integer('max_discount_paise'),
+    /** Minimum fare before discount and GST. */
+    minFarePaise: integer('min_fare_paise').notNull().default(0),
+    serviceTypeIds: jsonb('service_type_ids').notNull().default([]),
+    vehicleCategoryIds: jsonb('vehicle_category_ids').notNull().default([]),
+    /** Pickup cities. */
+    cityIds: jsonb('city_ids').notNull().default([]),
+    /** [{ pickupCityId, dropCityId }] */
+    routes: jsonb('routes').notNull().default([]),
+    /** all | new | existing */
+    customerEligibility: varchar('customer_eligibility', { length: 10 })
+      .notNull()
+      .default('all'),
+    /** Total uses across all customers; null = no limit. */
+    usageLimit: integer('usage_limit'),
+    /** Uses per customer; null = no limit. */
+    perCustomerLimit: integer('per_customer_limit').default(1),
+    startsAt: timestamp('starts_at', { withTimezone: true }).notNull(),
+    endsAt: timestamp('ends_at', { withTimezone: true }),
+    /** May be combined with other stackable coupons (MKT-006). */
+    stackable: boolean('stackable').notNull().default(false),
+    /** Listed under Offers in the apps. */
+    visible: boolean('visible').notNull().default(false),
+    /** active | paused | archived */
+    status: varchar('status', { length: 10 }).notNull().default('active'),
+    createdBy: uuid('created_by').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    ...timestamps,
+  },
+  (t) => [
+    check(
+      'coupons_value_check',
+      sql`(${t.discountType} = 'percent' and ${t.percentBp} between 1 and 10000) or (${t.discountType} = 'fixed' and ${t.amountPaise} > 0)`,
+    ),
+  ],
+);
+
+/** Each use of a coupon on a booking, with the discount given (MKT-007). */
+export const couponRedemptions = pgTable(
+  'coupon_redemptions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    couponId: uuid('coupon_id')
+      .notNull()
+      .references(() => coupons.id),
+    bookingId: uuid('booking_id')
+      .notNull()
+      .references(() => bookings.id, { onDelete: 'cascade' }),
+    customerUserId: uuid('customer_user_id')
+      .notNull()
+      .references(() => users.id),
+    discountPaise: integer('discount_paise').notNull(),
+    /** applied | released (the booking was cancelled) */
+    status: varchar('status', { length: 10 }).notNull().default('applied'),
+    releasedAt: timestamp('released_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('coupon_redemptions_coupon_booking_key').on(
+      t.couponId,
+      t.bookingId,
+    ),
+    index('coupon_redemptions_customer_idx').on(t.customerUserId, t.couponId),
+  ],
+);
+
+export type Coupon = typeof coupons.$inferSelect;

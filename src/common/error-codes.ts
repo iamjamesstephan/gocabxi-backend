@@ -19,14 +19,17 @@ export const ERROR_CODES: Readonly<Record<string, string>> = {
   'A trip can be rated once it is completed': 'TRIP_NOT_COMPLETED',
   'A vehicle with this registration number already exists': 'VEHICLE_EXISTS',
   'Accept the offer first': 'OFFER_NOT_ACCEPTED',
+  'An archived coupon cannot be changed': 'COUPON_ARCHIVED',
   'Booking not found': 'BOOKING_NOT_FOUND',
   'Bookings cannot be rescheduled online; contact support': 'RESCHEDULE_LIMIT',
   'Cancellation policy not found': 'CANCELLATION_POLICY_NOT_FOUND',
   'Category not found': 'TICKET_CATEGORY_NOT_FOUND',
   'City not found': 'CITY_NOT_FOUND',
   'Could not create the booking; try again': 'TRY_AGAIN',
+  'Could not create the coupon; try again': 'COUPON_CREATE_FAILED',
   'Could not create the vendor; try again': 'TRY_AGAIN',
   'Could not send the OTP. Try again shortly.': 'OTP_SEND_FAILED',
+  'Coupon not found': 'COUPON_NOT_FOUND',
   'Driver not found': 'DRIVER_NOT_FOUND',
   'Exporting reports needs the reports.export permission': 'EXPORT_NOT_ALLOWED',
   'Give a bookingReference or customerMobile': 'TICKET_CUSTOMER_REQUIRED',
@@ -84,6 +87,7 @@ export const ERROR_CODES: Readonly<Record<string, string>> = {
   "That vehicle isn't in this vendor's fleet": 'VEHICLE_NOT_IN_VENDOR',
   'The bank transfer reference is required': 'PAYMENT_REFERENCE_REQUIRED',
   'The booking changed meanwhile; try again': 'BOOKING_CHANGED',
+  'The code cannot change once the coupon has been used': 'COUPON_CODE_LOCKED',
   'The driver is already on the way; contact support': 'DRIVER_ON_THE_WAY',
   "The driver's vendor is not active": 'VENDOR_NOT_ACTIVE',
   'The final fare cannot be negative': 'FINAL_FARE_NEGATIVE',
@@ -100,8 +104,10 @@ export const ERROR_CODES: Readonly<Record<string, string>> = {
   'The trip has started; contact Operations': 'TRIP_ALREADY_STARTED',
   'The trip is not completed': 'TRIP_NOT_COMPLETED',
   'The vendor is deactivated': 'VENDOR_DEACTIVATED',
+  'These coupons cannot be combined': 'COUPONS_NOT_STACKABLE',
   'This booking has no trip': 'TRIP_NOT_FOUND',
   'This booking is not awaiting payment': 'BOOKING_NOT_AWAITING_PAYMENT',
+  'This coupon is archived': 'COUPON_ARCHIVED',
   'This quote has already been booked': 'QUOTE_ALREADY_BOOKED',
   'This quote has expired. Get a new quote.': 'QUOTE_EXPIRED',
   'This rating is already hidden': 'RATING_ALREADY_HIDDEN',
@@ -133,6 +139,7 @@ export const ERROR_CODES: Readonly<Record<string, string>> = {
   'Unknown service type': 'SERVICE_TYPE_NOT_FOUND',
   'Unknown status': 'UNKNOWN_STATUS',
   'Unknown team': 'UNKNOWN_TEAM',
+  'Use each coupon once': 'COUPON_REPEATED',
   'Use the dispatch endpoints to offer, assign or take back a booking':
     'USE_DISPATCH_ENDPOINTS',
   'Vehicle category not found': 'VEHICLE_CATEGORY_NOT_FOUND',
@@ -144,8 +151,11 @@ export const ERROR_CODES: Readonly<Record<string, string>> = {
   'You are not part of a vendor': 'NOT_A_VENDOR',
   'You are not registered as a driver': 'NOT_A_DRIVER',
   'alternateMobile must include the country code': 'INVALID_MOBILE',
+  'amount is required for a fixed coupon': 'COUPON_AMOUNT_REQUIRED',
   'cityId not found': 'CITY_NOT_FOUND',
+  'code must be 3–30 letters, digits, - or _': 'INVALID_COUPON_CODE',
   'commissionPercent is required for commission': 'COMMISSION_REQUIRED',
+  'discountType must be percent or fixed': 'UNKNOWN_DISCOUNT_TYPE',
   'drop is required for this service': 'DROP_REQUIRED',
   'effectiveFrom must be after the start of the current terms':
     'TERMS_EFFECTIVE_FROM_INVALID',
@@ -153,6 +163,7 @@ export const ERROR_CODES: Readonly<Record<string, string>> = {
     'INVALID_POLICY',
   'email is not valid': 'INVALID_EMAIL',
   'emergencyContactMobile must include the country code': 'INVALID_MOBILE',
+  'endsAt must be after startsAt': 'INVALID_PERIOD',
   'expiringWithinDays must be 0-365': 'INVALID_EXPIRING_WITHIN_DAYS',
   'fixedPayout is required for fixed_payout': 'FIXED_PAYOUT_REQUIRED',
   'format must be json or csv': 'UNKNOWN_FORMAT',
@@ -160,11 +171,14 @@ export const ERROR_CODES: Readonly<Record<string, string>> = {
   'hours is required for local rental': 'RENTAL_HOURS_REQUIRED',
   'licenseExpiry must be after licenseIssueDate': 'LICENCE_DATES_INVALID',
   'mobile must include the country code, e.g. +919876543210': 'INVALID_MOBILE',
+  'name is required': 'NAME_REQUIRED',
   'odometerKm is below the start reading': 'ODOMETER_BELOW_START',
   'paidAt cannot be in the future': 'DATE_IN_FUTURE',
   'passengerMobile must include the country code, e.g. +919876543210':
     'INVALID_MOBILE',
   'passengerName is required': 'PASSENGER_NAME_REQUIRED',
+  'percent is required for a percentage coupon (0.01 to 100)':
+    'COUPON_PERCENT_REQUIRED',
   'pickup.cityId is required': 'PICKUP_CITY_REQUIRED',
   'pickupAt must be a date and time, e.g. 2026-12-31T07:00:00+05:30':
     'INVALID_PICKUP_TIME',
@@ -220,6 +234,11 @@ export const ERROR_CODE_PATTERNS: readonly (readonly [
     'TICKET_NOT_ACTIVE',
   ],
   [
+    '${c.code} is for customers who have travelled with us',
+    /^.+ is for customers who have travelled with us$/,
+    'COUPON_EXISTING_CUSTOMERS_ONLY',
+  ],
+  [
     'A booking that is ${booking.status} cannot become cancelled',
     /^A booking that is .+ cannot become cancelled$/,
     'BOOKING_CANNOT_CANCEL',
@@ -228,6 +247,11 @@ export const ERROR_CODE_PATTERNS: readonly (readonly [
     'Pickup must be at least ${service.minLeadMinutes} minutes from now',
     /^Pickup must be at least .+ minutes from now$/,
     'PICKUP_TOO_SOON',
+  ],
+  [
+    'At most ${MAX_CODES} coupons can be used on a booking',
+    /^At most .+ coupons can be used on a booking$/,
+    'TOO_MANY_COUPONS',
   ],
   [
     'A booking that is ${booking.status} cannot be rescheduled',
@@ -295,6 +319,11 @@ export const ERROR_CODE_PATTERNS: readonly (readonly [
     'RATING_WINDOW_CLOSED',
   ],
   [
+    '${c.code} is not valid for this booking',
+    /^.+ is not valid for this booking$/,
+    'COUPON_NOT_APPLICABLE',
+  ],
+  [
     'A ${vendor.status} vendor cannot be submitted',
     /^A .+ vendor cannot be submitted$/,
     'VENDOR_CANNOT_SUBMIT',
@@ -308,6 +337,36 @@ export const ERROR_CODE_PATTERNS: readonly (readonly [
     'A ${trip.status} trip cannot be completed',
     /^A .+ trip cannot be completed$/,
     'TRIP_CANNOT_COMPLETE',
+  ],
+  [
+    '${code} is not a valid coupon code',
+    /^.+ is not a valid coupon code$/,
+    'COUPON_INVALID',
+  ],
+  [
+    '${code} is not available right now',
+    /^.+ is not available right now$/,
+    'COUPON_PAUSED',
+  ],
+  [
+    '${c.code} needs a fare of at least ₹${toRupees(c.minFarePaise)}',
+    /^.+ needs a fare of at least ₹.+$/,
+    'COUPON_MIN_FARE',
+  ],
+  [
+    '${c.code} is for first bookings only',
+    /^.+ is for first bookings only$/,
+    'COUPON_NEW_CUSTOMERS_ONLY',
+  ],
+  [
+    'The code ${code} is already in use',
+    /^The code .+ is already in use$/,
+    'COUPON_CODE_EXISTS',
+  ],
+  [
+    'The code ${values.code} is already in use',
+    /^The code .+ is already in use$/,
+    'COUPON_CODE_EXISTS',
   ],
   [
     'Service type "${key}" not found',
@@ -340,6 +399,11 @@ export const ERROR_CODE_PATTERNS: readonly (readonly [
     'UNKNOWN_GROUP_BY',
   ],
   [
+    'This coupon is already ${status}',
+    /^This coupon is already .+$/,
+    'COUPON_STATUS_UNCHANGED',
+  ],
+  [
     "filter must be one of ${FILTERS.join(', ')}",
     /^filter must be one of .+$/,
     'UNKNOWN_FILTER_VALUE',
@@ -355,11 +419,26 @@ export const ERROR_CODE_PATTERNS: readonly (readonly [
     'UNKNOWN_REPORT',
   ],
   [
+    'You have already used ${c.code}',
+    /^You have already used .+$/,
+    'COUPON_ALREADY_USED',
+  ],
+  [
     "Unknown aspect ${key}; use ${[...ASPECT_KEYS].join(', ')}",
     /^Unknown aspect .+; use .+$/,
     'UNKNOWN_RATING_ASPECT',
   ],
   ['${name} must be an ISO date', /^.+ must be an ISO date$/, 'INVALID_DATE'],
+  [
+    '${c.code} has been fully used',
+    /^.+ has been fully used$/,
+    'COUPON_USED_UP',
+  ],
+  [
+    'Unknown ${what} in the list',
+    /^Unknown .+ in the list$/,
+    'UNKNOWN_REFERENCE',
+  ],
   ['${which} city is not served', /^.+ city is not served$/, 'CITY_NOT_SERVED'],
   [
     'This settlement is ${s.status}',
@@ -371,6 +450,7 @@ export const ERROR_CODE_PATTERNS: readonly (readonly [
     /^A .+ .+ cannot become .+$/,
     'FLEET_INVALID_TRANSITION',
   ],
+  ['${code} is not active yet', /^.+ is not active yet$/, 'COUPON_NOT_STARTED'],
   ['Role "${key}" not found', /^Role ".+" not found$/, 'ROLE_NOT_FOUND'],
   [
     "Cannot assign: ${problems.join('; ')}",
@@ -385,6 +465,7 @@ export const ERROR_CODE_PATTERNS: readonly (readonly [
     'BALANCE_DUE',
   ],
   ['Unknown tag ${tag}', /^Unknown tag .+$/, 'UNKNOWN_RATING_TAG'],
+  ['${code} has expired', /^.+ has expired$/, 'COUPON_EXPIRED'],
   [
     '"${body.name.trim()}, ${body.state.trim()}" exists',
     /^".+, .+" exists$/,

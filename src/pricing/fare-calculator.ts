@@ -249,3 +249,35 @@ export function calculateFare(rule: FareRule, input: FareInput): FareBreakdown {
     },
   };
 }
+
+/**
+ * The same fare with a different discount (coupons, PRICE-011): replaces the
+ * discount line and works out GST on the rest again, exactly as
+ * `calculateFare` would with that `discountPaise`.
+ */
+export function withDiscount(
+  fare: FareBreakdown,
+  discountPaise: number,
+): FareBreakdown {
+  const discount = Math.min(
+    Math.max(0, paise(discountPaise)),
+    fare.subtotalPaise,
+  );
+  const lines = fare.lines.filter(
+    (l) => l.code !== 'discount' && l.code !== 'tax',
+  );
+  if (discount !== 0) {
+    lines.push({ code: 'discount', label: 'Discount', amountPaise: -discount });
+  }
+  const tax = paise(
+    ((fare.subtotalPaise - discount) * fare.taxRateBp) / 10_000,
+  );
+  if (tax !== 0) lines.push({ code: 'tax', label: 'Taxes', amountPaise: tax });
+  return {
+    ...fare,
+    lines,
+    discountPaise: discount,
+    taxPaise: tax,
+    totalPaise: fare.subtotalPaise - discount + tax,
+  };
+}

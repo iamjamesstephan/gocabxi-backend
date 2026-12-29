@@ -1,5 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
+  ArrayMaxSize,
+  IsArray,
   IsEmail,
   IsIn,
   IsNotEmpty,
@@ -54,6 +56,17 @@ export class CreateBookingDto {
   @IsString()
   @MaxLength(1000)
   specialNotes?: string;
+
+  @ApiPropertyOptional({
+    example: ['GO100'],
+    description: 'Coupon codes (check them first with POST /coupons/check)',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(3)
+  @IsString({ each: true })
+  @MaxLength(30, { each: true })
+  couponCodes?: string[];
 }
 
 export class CancelBookingDto {

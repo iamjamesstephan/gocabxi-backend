@@ -439,6 +439,30 @@ Also `GET /api/v1/admin/settlements`, `/admin/settlements/{ref}`, `/admin/vendor
 (account number masked). Money is moved outside the system (bank transfer); RazorpayX payouts can come
 later.
 
+### Coupons and promotions
+
+SRS §25 (MKT-001 to MKT-007).
+
+- **Marketing** (`coupons.*`): `POST /api/v1/admin/coupons` with a code (or one is generated), name,
+  `discountType` `percent` (with `percent` and an optional `maxDiscount` cap) or `fixed` (`amount`), and
+  optional rules: `minFare` (before discount and GST), `serviceTypeIds`, `vehicleCategoryIds`, `cityIds`
+  (pickup), `routes` (pickup → drop city pairs), `customerEligibility` (`all`, `new` = first booking,
+  `existing` = has travelled), `usageLimit` (total), `perCustomerLimit` (default 1), `startsAt`/`endsAt`,
+  `stackable` (may be combined with other stackable coupons) and `visible` (listed under Offers). Empty
+  lists mean "any". `PATCH` changes it for new bookings (the code is fixed once used); `pause`,
+  `activate`; `DELETE` archives it. `GET …/{id}` shows uses, customers and discount given;
+  `…/redemptions` lists each use. Every change is audited.
+- **Customers:** `GET /api/v1/coupons/offers` (public) lists current offers.
+  `POST /api/v1/coupons/check` `{ quoteId, vehicleCategoryId, codes }` shows the discount and new fare;
+  `POST /bookings` with `couponCodes` applies them. Each coupon is checked for dates, status, the trip,
+  the minimum fare, the customer and its usage limits, with clear messages (e.g. *GO100 has expired*).
+  Stacked coupons apply one after another on what is left.
+- **The fare:** the discount comes off before GST and shows as a Discount line on the fare and invoice.
+  GoCabxi funds it: the vendor is paid on the fare before the discount. Revenue reports show gross fare,
+  discounts and taxable value.
+- **Afterwards:** a cancelled booking gives its coupon use back. A rescheduled booking keeps its coupons,
+  worked out again on the new fare.
+
 ### Rescheduling and booking changes
 
 SRS CAN-005, CAN-006 and ADM-004. The pickup time can move until the driver sets off. Route, vehicle and

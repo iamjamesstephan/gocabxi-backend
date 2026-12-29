@@ -32,6 +32,9 @@ import { RefundsService } from '../refunds/refunds.service.js';
 import { cancelTrip, tripSummary } from '../trips/trip-records.js';
 import type { QuoteOption } from '../quotes/quotes.service.js';
 import { normalizeEmail, normalizeMobile } from '../users/contact.js';
+import { CouponsService } from '../coupons/coupons.service.js';
+import type { AppliedCoupon } from '../coupons/coupon-rules.js';
+import { withDiscount } from '../pricing/fare-calculator.js';
 import {
   canTransition,
   COMPLETED_STATUSES,
@@ -53,6 +56,8 @@ interface FareSnapshot {
   vehicleCategory: QuoteOption['vehicleCategory'];
   fare: QuoteOption['fare'];
   quotedAt: string;
+  /** Coupons applied, with their terms, so re-pricing keeps the discount. */
+  coupons?: AppliedCoupon[];
 }
 
 const actorOf = (user: AuthUser) => ({
@@ -66,6 +71,7 @@ export class BookingsService {
     @InjectDrizzle() private readonly db: Database,
     private readonly policies: CancellationPoliciesService,
     private readonly refunds: RefundsService,
+    private readonly coupons: CouponsService,
   ) {}
 
   /**
@@ -119,16 +125,36 @@ export class BookingsService {
       );
     }
 
-    const snapshot: FareSnapshot = {
-      pricingRuleId: option.pricingRuleId,
-      vehicleCategory: option.vehicleCategory,
-      fare: option.fare,
-      quotedAt: quote.createdAt.toISOString(),
-    };
-
     for (let attempt = 0; attempt < 5; attempt++) {
       try {
         const id = await this.db.transaction(async (tx) => {
+          // Coupons are checked here, with their rows locked (MKT-004/005).
+          const applied = await this.coupons.resolve(
+            tx,
+            user,
+            {
+              serviceTypeId: quote.serviceTypeId,
+              vehicleCategoryId: option.vehicleCategory.id,
+              pickupCityId: quote.pickupCityId,
+              dropCityId: quote.dropCityId,
+              subtotalPaise: option.fare.subtotalPaise,
+            },
+            body.couponCodes ?? [],
+            true,
+          );
+          const fare = applied.length
+            ? withDiscount(
+                option.fare,
+                applied.reduce((sum, c) => sum + c.discountPaise, 0),
+              )
+            : option.fare;
+          const snapshot: FareSnapshot = {
+            pricingRuleId: option.pricingRuleId,
+            vehicleCategory: option.vehicleCategory,
+            fare,
+            quotedAt: quote.createdAt.toISOString(),
+            ...(applied.length ? { coupons: applied } : {}),
+          };
           const [booking] = await tx
             .insert(bookings)
             .values({
@@ -153,7 +179,7 @@ export class BookingsService {
                 : user.email,
               specialNotes: body.specialNotes?.trim() || null,
               fareSnapshot: snapshot,
-              totalPaise: option.fare.totalPaise,
+              totalPaise: fare.totalPaise,
               idempotencyKey: idempotencyKey ?? null,
             })
             .returning({ id: bookings.id, reference: bookings.reference });
@@ -177,9 +203,14 @@ export class BookingsService {
               reference: booking.reference,
               quoteId: quote.id,
               vehicleCategoryId: option.vehicleCategory.id,
-              totalPaise: option.fare.totalPaise,
+              totalPaise: fare.totalPaise,
+              coupons: applied.map((c) => ({
+                code: c.code,
+                discountPaise: c.discountPaise,
+              })),
             },
           });
+          await this.coupons.redeem(tx, booking.id, user.id, applied);
           return booking.id;
         });
         return { booking: await this.getById(id), created: true };
@@ -574,6 +605,7 @@ export class BookingsService {
     }
     const terms = await this.cancellationTerms(tx, booking, mode, new Date());
     await this.transition(tx, booking, 'cancelled', actor);
+    await this.coupons.release(tx, booking.id);
     // Release the vendor and driver (SRS §38.4).
     await tx
       .update(bookingOffers)
@@ -738,6 +770,11 @@ export class BookingsService {
       },
       specialNotes: booking.specialNotes,
       fare: fareView(snapshot.fare),
+      coupons: (snapshot.coupons ?? []).map((c) => ({
+        code: c.code,
+        name: c.name,
+        discount: toRupees(c.discountPaise),
+      })),
       cancelledAt: booking.cancelledAt,
       cancellationCharge:
         booking.cancellationChargePaise === null
