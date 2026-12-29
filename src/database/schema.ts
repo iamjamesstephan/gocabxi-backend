@@ -1568,3 +1568,131 @@ export const vendorSettlements = pgTable(
 );
 
 export type VendorSettlement = typeof vendorSettlements.$inferSelect;
+
+// ---------------------------------------------------------------------------
+// Customer support (SRS §22 SUP-001..009)
+// ---------------------------------------------------------------------------
+
+/** Configurable ticket categories (SUP-003); seeded with the SRS list. */
+export const supportCategories = pgTable('support_categories', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  key: varchar('key', { length: 40 }).notNull().unique(),
+  name: varchar('name', { length: 100 }).notNull(),
+  isActive: boolean('is_active').notNull().default(true),
+  sortOrder: integer('sort_order').notNull().default(0),
+  ...timestamps,
+});
+
+export type SupportCategory = typeof supportCategories.$inferSelect;
+
+export const ticketPriority = pgEnum('ticket_priority', [
+  'low',
+  'medium',
+  'high',
+  'critical',
+]);
+
+/** Response and resolution targets per priority (SUP-006). */
+export const supportSlaPolicies = pgTable('support_sla_policies', {
+  priority: ticketPriority('priority').primaryKey(),
+  responseMinutes: integer('response_minutes').notNull(),
+  resolutionMinutes: integer('resolution_minutes').notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true })
+    .notNull()
+    .defaultNow()
+    .$onUpdate(() => new Date()),
+});
+
+export const ticketStatus = pgEnum('ticket_status', [
+  'open',
+  'in_progress',
+  'waiting_on_customer',
+  'resolved',
+  'closed',
+]);
+
+export const supportTickets = pgTable(
+  'support_tickets',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    /** e.g. `TKT-7KQ4M2`. */
+    number: varchar('number', { length: 20 }).notNull().unique(),
+    /** Who the ticket is for: the person who raised it, or the customer staff raised it for. */
+    raisedByUserId: uuid('raised_by_user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    /** `customer` | `vendor` | `driver` | `staff` (created by staff on someone's behalf). */
+    raisedVia: varchar('raised_via', { length: 20 }).notNull(),
+    bookingId: uuid('booking_id').references(() => bookings.id, {
+      onDelete: 'restrict',
+    }),
+    vendorId: uuid('vendor_id').references(() => vendors.id, {
+      onDelete: 'restrict',
+    }),
+    categoryId: uuid('category_id')
+      .notNull()
+      .references(() => supportCategories.id, { onDelete: 'restrict' }),
+    priority: ticketPriority('priority').notNull().default('medium'),
+    subject: varchar('subject', { length: 200 }).notNull(),
+    status: ticketStatus('status').notNull().default('open'),
+    /** Team the ticket sits with (SUP-005): support, operations, finance. */
+    team: varchar('team', { length: 20 }).notNull().default('support'),
+    assignedToUserId: uuid('assigned_to_user_id').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    firstResponseDueAt: timestamp('first_response_due_at', {
+      withTimezone: true,
+    }).notNull(),
+    resolutionDueAt: timestamp('resolution_due_at', {
+      withTimezone: true,
+    }).notNull(),
+    firstRespondedAt: timestamp('first_responded_at', { withTimezone: true }),
+    resolvedAt: timestamp('resolved_at', { withTimezone: true }),
+    resolution: text('resolution'),
+    closedAt: timestamp('closed_at', { withTimezone: true }),
+    closureReason: varchar('closure_reason', { length: 40 }),
+    /** 0 = not escalated (SUP-009). */
+    escalationLevel: integer('escalation_level').notNull().default(0),
+    escalatedAt: timestamp('escalated_at', { withTimezone: true }),
+    createdBy: uuid('created_by').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    ...timestamps,
+  },
+  (t) => [
+    index('support_tickets_raised_by_idx').on(t.raisedByUserId, t.createdAt),
+    index('support_tickets_status_idx').on(t.status, t.priority),
+    index('support_tickets_assignee_idx').on(t.assignedToUserId, t.status),
+    index('support_tickets_booking_idx').on(t.bookingId),
+    index('support_tickets_vendor_idx').on(t.vendorId),
+  ],
+);
+
+export type SupportTicket = typeof supportTickets.$inferSelect;
+
+/** Replies, internal notes (SUP-007) and system entries (status, assignment). */
+export const supportTicketMessages = pgTable(
+  'support_ticket_messages',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    ticketId: uuid('ticket_id')
+      .notNull()
+      .references(() => supportTickets.id, { onDelete: 'cascade' }),
+    authorUserId: uuid('author_user_id').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    /** `customer` | `vendor` | `driver` | `staff` | `system`. */
+    authorType: varchar('author_type', { length: 20 }).notNull(),
+    body: text('body').notNull(),
+    /** Staff-only; never shown to the person who raised the ticket. */
+    internal: boolean('internal').notNull().default(false),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    index('support_ticket_messages_ticket_idx').on(t.ticketId, t.createdAt),
+  ],
+);
+
+export type SupportTicketMessage = typeof supportTicketMessages.$inferSelect;

@@ -23,6 +23,7 @@ import { DispatchModule } from './dispatch/dispatch.module.js';
 import { TripsModule } from './trips/trips.module.js';
 import { BillingModule } from './billing/billing.module.js';
 import { RateLimitModule } from './security/rate-limit.module.js';
+import { SupportModule } from './support/support.module.js';
 import { SettlementsModule } from './settlements/settlements.module.js';
 
 @Module({
@@ -50,6 +51,7 @@ import { SettlementsModule } from './settlements/settlements.module.js';
     TripsModule,
     BillingModule,
     SettlementsModule,
+    SupportModule,
     PaymentsModule,
   ],
   controllers: [HealthController],

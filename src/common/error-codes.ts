@@ -3,6 +3,7 @@
 
 /** Exact messages. */
 export const ERROR_CODES: Readonly<Record<string, string>> = {
+  'A category with that key exists': 'TICKET_CATEGORY_EXISTS',
   'A city with that name and state exists': 'CITY_EXISTS',
   'A deactivated vendor cannot be changed': 'VENDOR_DEACTIVATED',
   'A driver with this licence number already exists': 'DRIVER_LICENCE_EXISTS',
@@ -19,16 +20,19 @@ export const ERROR_CODES: Readonly<Record<string, string>> = {
   'Accept the offer first': 'OFFER_NOT_ACCEPTED',
   'Booking not found': 'BOOKING_NOT_FOUND',
   'Cancellation policy not found': 'CANCELLATION_POLICY_NOT_FOUND',
+  'Category not found': 'TICKET_CATEGORY_NOT_FOUND',
   'City not found': 'CITY_NOT_FOUND',
   'Could not create the booking; try again': 'TRY_AGAIN',
   'Could not create the vendor; try again': 'TRY_AGAIN',
   'Could not send the OTP. Try again shortly.': 'OTP_SEND_FAILED',
   'Driver not found': 'DRIVER_NOT_FOUND',
+  'Give a bookingReference or customerMobile': 'TICKET_CUSTOMER_REQUIRED',
   'Idempotency-Key is at most 100 characters': 'IDEMPOTENCY_KEY_TOO_LONG',
   'Invalid credentials': 'INVALID_CREDENTIALS',
   'Invalid or expired code': 'OTP_INVALID',
   'Invalid signature': 'INVALID_SIGNATURE',
   'Invoice not found': 'INVOICE_NOT_FOUND',
+  'No account with that mobile': 'ACCOUNT_NOT_FOUND',
   'No invoice yet for this booking': 'INVOICE_NOT_ISSUED',
   'No pricing rule applies to this trip': 'NO_PRICING_RULE',
   'Nothing is due on this booking': 'NOTHING_DUE',
@@ -38,6 +42,8 @@ export const ERROR_CODES: Readonly<Record<string, string>> = {
   'One or more vehicleCategoryIds were not found': 'VEHICLE_CATEGORY_NOT_FOUND',
   'Online payment is not available': 'PAYMENTS_UNAVAILABLE',
   'Only a failed refund can be retried': 'REFUND_NOT_RETRYABLE',
+  'Only a resolved or closed ticket can be reopened': 'TICKET_NOT_REOPENABLE',
+  'Only a resolved ticket can be closed': 'TICKET_NOT_RESOLVED',
   'Only an active vendor can receive bookings': 'VENDOR_NOT_ACTIVE',
   'Only an assigned booking can be reassigned before the trip starts':
     'BOOKING_CANNOT_REASSIGN',
@@ -51,6 +57,8 @@ export const ERROR_CODES: Readonly<Record<string, string>> = {
   'Pricing rule not found': 'PRICING_RULE_NOT_FOUND',
   'Quote not found': 'QUOTE_NOT_FOUND',
   'Refund not found': 'REFUND_NOT_FOUND',
+  'Resolve the ticket first, or close it with another reason':
+    'TICKET_NOT_RESOLVED',
   'Set commercial terms before activating the vendor':
     'COMMERCIAL_TERMS_REQUIRED',
   'Set the company legal name, GSTIN and state in settings first':
@@ -58,10 +66,12 @@ export const ERROR_CODES: Readonly<Record<string, string>> = {
   'Settlement not found': 'SETTLEMENT_NOT_FOUND',
   'Someone other than its creator must approve a settlement':
     'SETTLEMENT_SAME_APPROVER',
+  'That booking belongs to another customer': 'BOOKING_OTHER_CUSTOMER',
   "That driver isn't in this vendor's pool": 'DRIVER_NOT_IN_VENDOR',
   'That mobile already belongs to a vendor': 'MOBILE_BELONGS_TO_VENDOR',
   'That mobile belongs to a GoCabxi staff account': 'MOBILE_BELONGS_TO_STAFF',
   'That mobile is already registered as a driver': 'DRIVER_MOBILE_EXISTS',
+  'That person cannot work on support tickets': 'ASSIGNEE_NOT_SUPPORT_STAFF',
   'That vehicle is not in this quote': 'VEHICLE_NOT_IN_QUOTE',
   'That vehicle is not mapped to this driver': 'VEHICLE_NOT_MAPPED',
   "That vehicle isn't in this vendor's fleet": 'VEHICLE_NOT_IN_VENDOR',
@@ -88,9 +98,13 @@ export const ERROR_CODES: Readonly<Record<string, string>> = {
   'This service is not available': 'SERVICE_NOT_AVAILABLE',
   'This service is not available in the pickup city':
     'SERVICE_NOT_AVAILABLE_IN_CITY',
+  'This ticket is closed': 'TICKET_CLOSED',
+  'This ticket is closed; raise a new one': 'TICKET_CLOSED',
+  'This ticket is closed; reopen it first': 'TICKET_CLOSED',
   'This trip has no open exception': 'TRIP_NO_OPEN_EXCEPTION',
   'This vendor cannot take bookings now': 'VENDOR_CANNOT_TAKE_BOOKINGS',
   'This vendor is deactivated': 'VENDOR_DEACTIVATED',
+  'Ticket not found': 'TICKET_NOT_FOUND',
   'Too many OTP requests. Try again later.': 'OTP_RATE_LIMITED',
   'Too many failed sign-in attempts. Try again later.': 'SIGN_IN_RATE_LIMITED',
   'Too many quote requests. Try again shortly.': 'QUOTE_RATE_LIMITED',
@@ -99,8 +113,11 @@ export const ERROR_CODES: Readonly<Record<string, string>> = {
   'Trip not found': 'TRIP_NOT_FOUND',
   'Try again': 'TRY_AGAIN',
   'Try again shortly.': 'TRY_AGAIN',
+  'Unknown category': 'TICKET_CATEGORY_UNKNOWN',
+  'Unknown priority': 'UNKNOWN_PRIORITY',
   'Unknown service type': 'SERVICE_TYPE_NOT_FOUND',
   'Unknown status': 'UNKNOWN_STATUS',
+  'Unknown team': 'UNKNOWN_TEAM',
   'Use the dispatch endpoints to offer, assign or take back a booking':
     'USE_DISPATCH_ENDPOINTS',
   'Vehicle category not found': 'VEHICLE_CATEGORY_NOT_FOUND',
@@ -134,6 +151,7 @@ export const ERROR_CODES: Readonly<Record<string, string>> = {
   'pickup.cityId is required': 'PICKUP_CITY_REQUIRED',
   'registrationNumber must be like TN 01 AB 1234 or 22 BH 1234 AA':
     'INVALID_REGISTRATION_NUMBER',
+  'resolutionMinutes cannot be less than responseMinutes': 'SLA_INVALID',
   'returnAt is required for a round trip': 'RETURN_TIME_REQUIRED',
   'returnAt must be after pickupAt': 'RETURN_BEFORE_PICKUP',
   'upTo cannot be in the future': 'DATE_IN_FUTURE',
@@ -153,6 +171,11 @@ export const ERROR_CODE_PATTERNS: readonly (readonly [
     "After submitting, only contact details can be changed here. Contact GoCabxi to change: ${locked.join(', ')}",
     /^After submitting, only contact details can be changed here\. Contact GoCabxi to change: .+$/,
     'VENDOR_FIELDS_LOCKED',
+  ],
+  [
+    'A ${t.status} ticket cannot be changed; reopen it first',
+    /^A .+ ticket cannot be changed; reopen it first$/,
+    'TICKET_NOT_ACTIVE',
   ],
   [
     'A booking that is ${booking.status} cannot become cancelled',
@@ -262,6 +285,7 @@ export const ERROR_CODE_PATTERNS: readonly (readonly [
     /^Cannot assign: .+$/,
     'CANNOT_ASSIGN',
   ],
+  ['This ticket is ${t.status}', /^This ticket is .+$/, 'TICKET_NOT_ACTIVE'],
   ['This offer is ${offer.status}', /^This offer is .+$/, 'OFFER_NOT_OPEN'],
   [
     '₹${toRupees(fare.totalPaise - paid)} is still due',

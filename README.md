@@ -439,6 +439,33 @@ Also `GET /api/v1/admin/settlements`, `/admin/settlements/{ref}`, `/admin/vendor
 (account number masked). Money is moved outside the system (bank transfer); RazorpayX payouts can come
 later.
 
+### Customer support
+
+Tickets (SRS §22) are raised by customers, drivers and vendor users from their apps, or by staff for a
+customer (by booking or mobile, e.g. after a phone call). Number `TKT-XXXXXX`.
+
+- **Raise and follow** (any signed-in user): `GET /api/v1/support/categories`, `POST /api/v1/support/tickets`
+  `{ category, subject, description, bookingReference? }` (the booking must be theirs: the customer's,
+  offered to the vendor, or assigned to the driver), `GET /support/tickets`, `GET /support/tickets/{number}`,
+  `POST …/messages`, `POST …/close` (confirms a resolved ticket). A vendor's users all see their vendor's
+  tickets. Internal notes and assignment details are never shown here.
+- **Status:** `open` → `in_progress` (first staff reply) ↔ `waiting_on_customer` → `resolved` → `closed`.
+  A customer reply moves a waiting or resolved ticket back to `in_progress`.
+- **Support desk** (`support.*`): list with filters (`status`, `priority`, `category`, `team`,
+  `assignee=me|unassigned|id`, `breached`, `escalated`, `bookingReference`, `mobile`, `q`), `summary` counts
+  for the dashboard, replies and internal notes (`internal: true`), assign to a person and/or team
+  (support, operations, finance; `support.assign`), change priority, category or status, resolve (resolution
+  shown to the customer), close with a reason (`resolved`, `duplicate`, `no_response`, `invalid`, `other`),
+  reopen, escalate. All staff changes are audited.
+- **SLA** per priority (defaults: critical 30 min / 4 h, high 2 h / 24 h, medium 8 h / 48 h, low 24 h / 72 h),
+  editable at `PUT /api/v1/admin/support/sla/{priority}`. Deadlines are counted from when the ticket was
+  raised, and recalculated when the priority changes. Every 5 minutes, tickets past their response
+  deadline are escalated to level 1 and those past their resolution deadline to level 2, each raising the
+  priority one step (`SUPPORT_SWEEP_ENABLED=false` turns this off).
+- **Categories** (payment, driver, vendor, cancellation, route, lost item, complaint, other) can be added,
+  renamed or switched off at `/api/v1/admin/support/categories`.
+- Not yet: attachments (waiting on the storage decision) and notifications (waiting on the DLT templates).
+
 ### Errors, limits and checks
 
 **Error codes.** Every error response has a stable `code` next to the message:
