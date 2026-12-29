@@ -26,6 +26,7 @@ export const ERROR_CODES: Readonly<Record<string, string>> = {
   'Could not create the vendor; try again': 'TRY_AGAIN',
   'Could not send the OTP. Try again shortly.': 'OTP_SEND_FAILED',
   'Driver not found': 'DRIVER_NOT_FOUND',
+  'Exporting reports needs the reports.export permission': 'EXPORT_NOT_ALLOWED',
   'Give a bookingReference or customerMobile': 'TICKET_CUSTOMER_REQUIRED',
   'Idempotency-Key is at most 100 characters': 'IDEMPOTENCY_KEY_TOO_LONG',
   'Invalid credentials': 'INVALID_CREDENTIALS',
@@ -52,6 +53,7 @@ export const ERROR_CODES: Readonly<Record<string, string>> = {
   'Only the Vendor Admin can submit': 'VENDOR_ADMIN_ONLY',
   'Payment could not be verified': 'PAYMENT_NOT_VERIFIED',
   'Payment not found': 'PAYMENT_NOT_FOUND',
+  'Platform reports are for GoCabxi staff': 'PLATFORM_STAFF_ONLY',
   'Platform staff create vendors from the admin portal':
     'STAFF_USE_ADMIN_PORTAL',
   'Pricing rule not found': 'PRICING_RULE_NOT_FOUND',
@@ -140,6 +142,8 @@ export const ERROR_CODES: Readonly<Record<string, string>> = {
   'emergencyContactMobile must include the country code': 'INVALID_MOBILE',
   'expiringWithinDays must be 0-365': 'INVALID_EXPIRING_WITHIN_DAYS',
   'fixedPayout is required for fixed_payout': 'FIXED_PAYOUT_REQUIRED',
+  'format must be json or csv': 'UNKNOWN_FORMAT',
+  'from must be on or before to': 'INVALID_PERIOD',
   'hours is required for local rental': 'RENTAL_HOURS_REQUIRED',
   'licenseExpiry must be after licenseIssueDate': 'LICENCE_DATES_INVALID',
   'mobile must include the country code, e.g. +919876543210': 'INVALID_MOBILE',
@@ -228,9 +232,19 @@ export const ERROR_CODE_PATTERNS: readonly (readonly [
     'FLEET_DEACTIVATED',
   ],
   [
+    '${name} must be a date like 2026-12-01',
+    /^.+ must be a date like 2026-12-01$/,
+    'INVALID_DATE',
+  ],
+  [
     'A ${vendor.status} vendor cannot be submitted',
     /^A .+ vendor cannot be submitted$/,
     'VENDOR_CANNOT_SUBMIT',
+  ],
+  [
+    'A report covers at most ${MAX_DAYS} days',
+    /^A report covers at most .+ days$/,
+    'PERIOD_TOO_LONG',
   ],
   [
     'A ${trip.status} trip cannot be completed',
@@ -258,6 +272,16 @@ export const ERROR_CODE_PATTERNS: readonly (readonly [
     'SERVICE_TYPE_NOT_FOUND',
   ],
   [
+    "groupBy must be one of ${BOOKING_GROUP_KEYS.join(', ')}",
+    /^groupBy must be one of .+$/,
+    'UNKNOWN_GROUP_BY',
+  ],
+  [
+    "groupBy must be one of ${REVENUE_GROUP_KEYS.join(', ')}",
+    /^groupBy must be one of .+$/,
+    'UNKNOWN_GROUP_BY',
+  ],
+  [
     "filter must be one of ${FILTERS.join(', ')}",
     /^filter must be one of .+$/,
     'UNKNOWN_FILTER_VALUE',
@@ -266,6 +290,11 @@ export const ERROR_CODE_PATTERNS: readonly (readonly [
     'A ${trip.status} trip cannot do that',
     /^A .+ trip cannot do that$/,
     'TRIP_INVALID_ACTION',
+  ],
+  [
+    "report must be one of ${REPORTS.join(', ')}",
+    /^report must be one of .+$/,
+    'UNKNOWN_REPORT',
   ],
   ['${name} must be an ISO date', /^.+ must be an ISO date$/, 'INVALID_DATE'],
   ['${which} city is not served', /^.+ city is not served$/, 'CITY_NOT_SERVED'],

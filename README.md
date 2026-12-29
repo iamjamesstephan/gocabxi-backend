@@ -466,6 +466,33 @@ customer (by booking or mobile, e.g. after a phone call). Number `TKT-XXXXXX`.
   renamed or switched off at `/api/v1/admin/support/categories`.
 - Not yet: attachments (waiting on the storage decision) and notifications (waiting on the DLT templates).
 
+### Dashboard and reports
+
+All money is in rupees. Periods are Indian dates with both ends included (`?from=2026-12-01&to=2026-12-31`;
+default: the last 30 days, at most 366). Rates are percentages with one decimal, or `null` when there is
+nothing to divide by.
+
+- **Super Admin dashboard** `GET /api/v1/admin/dashboard` (`dashboard.view`, GoCabxi staff only). For the period:
+  bookings made, confirmed (paid) and cancelled; trips completed; money collected, refunded, invoiced,
+  GST, discounts, commission and vendor payout (by invoice date). Right now: bookings awaiting payment,
+  active and upcoming trips, open trip exceptions, active vendors and pending approvals, active/available/on-trip
+  drivers, vehicles, documents expired or expiring within 30 days, open and SLA-breached support tickets,
+  failed payments and refunds still to process. Low-wallet drivers and ratings are `null` until wallets
+  and ratings exist.
+- **Reports** `GET /api/v1/admin/reports/{report}` (`reports.view`, GoCabxi staff only):
+  `bookings` (`groupBy=day|status|service|vehicle|route|city`), `revenue` (`groupBy=day|service|route|vehicle`;
+  gross fare, discounts, taxable value, GST, reimbursements, invoiced, commission, vendor payout),
+  `vendors` (offers, acceptance, rejection, response time, completion, cancellations, payout), `drivers`,
+  `customers` (total, new, repeat, bookings per customer), `routes` (volume, revenue, average fare, demand),
+  `payments` (paid, failed, pending, refunded, partially refunded), `settlements` (payable, on hold, settled,
+  commission) and `operations` (time to first offer and to a driver, reassignment, vendor SLA, rejection
+  and expiry rates). Offers withdrawn because the booking was cancelled don't count in vendor rates.
+- **CSV export:** add `format=csv` to any report. Needs `reports.export` (Finance and Super Admin by
+  default) and is recorded in the audit log. The file opens in Excel with Tamil names intact, and cells
+  starting with `=`, `+`, `-` or `@` are written as text.
+- **Vendor portal:** `GET /api/v1/vendor/dashboard` (offers, trips, fleet, documents, earnings, performance),
+  `GET /api/v1/vendor/reports/drivers` and `GET /api/v1/vendor/reports/performance`, for the vendor's own data only.
+
 ### Errors, limits and checks
 
 **Error codes.** Every error response has a stable `code` next to the message:
