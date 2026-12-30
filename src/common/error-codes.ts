@@ -35,9 +35,11 @@ export const ERROR_CODES: Readonly<Record<string, string>> = {
   'Could not send the OTP. Try again shortly.': 'OTP_SEND_FAILED',
   'Coupon not found': 'COUPON_NOT_FOUND',
   'Coupons cannot be used on company bookings': 'COUPONS_NOT_FOR_COMPANY',
+  'Credit note not found': 'CREDIT_NOTE_NOT_FOUND',
   'Driver not found': 'DRIVER_NOT_FOUND',
   'Exporting reports needs the reports.export permission': 'EXPORT_NOT_ALLOWED',
   'Give a bookingReference or customerMobile': 'TICKET_CUSTOMER_REQUIRED',
+  'Give fareAmount or tollsAmount to credit': 'CREDIT_AMOUNT_REQUIRED',
   'Idempotency-Key is at most 100 characters': 'IDEMPOTENCY_KEY_TOO_LONG',
   'Invalid credentials': 'INVALID_CREDENTIALS',
   'Invalid or expired code': 'OTP_INVALID',
@@ -102,6 +104,8 @@ export const ERROR_CODES: Readonly<Record<string, string>> = {
   'The bank transfer reference is required': 'PAYMENT_REFERENCE_REQUIRED',
   'The booking changed meanwhile; try again': 'BOOKING_CHANGED',
   'The code cannot change once the coupon has been used': 'COUPON_CODE_LOCKED',
+  'The credits are more than the charges; include them in a longer period':
+    'CREDITS_EXCEED_CHARGES',
   'The driver is already on the way; contact support': 'DRIVER_ON_THE_WAY',
   "The driver's vendor is not active": 'VENDOR_NOT_ACTIVE',
   'The final fare cannot be negative': 'FINAL_FARE_NEGATIVE',
@@ -118,6 +122,8 @@ export const ERROR_CODES: Readonly<Record<string, string>> = {
   'The response time for this offer has passed': 'OFFER_EXPIRED',
   'The trip has started; contact Operations': 'TRIP_ALREADY_STARTED',
   'The trip is not completed': 'TRIP_NOT_COMPLETED',
+  'The vendor has been settled for this trip; recover it on their next settlement outside this credit note':
+    'VENDOR_ALREADY_SETTLED',
   'The vendor is deactivated': 'VENDOR_DEACTIVATED',
   'These coupons cannot be combined': 'COUPONS_NOT_STACKABLE',
   'This booking has no trip': 'TRIP_NOT_FOUND',
@@ -142,6 +148,7 @@ export const ERROR_CODES: Readonly<Record<string, string>> = {
   'This ticket is closed; raise a new one': 'TICKET_CLOSED',
   'This ticket is closed; reopen it first': 'TICKET_CLOSED',
   'This trip has no open exception': 'TRIP_NO_OPEN_EXCEPTION',
+  'This trip has no vendor earning to reduce': 'NO_VENDOR_EARNING',
   'This vehicle cannot be booked for that time': 'VEHICLE_NOT_PRICED',
   'This vendor cannot take bookings now': 'VENDOR_CANNOT_TAKE_BOOKINGS',
   'This vendor is deactivated': 'VENDOR_DEACTIVATED',
@@ -213,6 +220,7 @@ export const ERROR_CODES: Readonly<Record<string, string>> = {
   'pickup.cityId is required': 'PICKUP_CITY_REQUIRED',
   'pickupAt must be a date and time, e.g. 2026-12-31T07:00:00+05:30':
     'INVALID_PICKUP_TIME',
+  'reason is required': 'REASON_REQUIRED',
   'recordedAt is in the future': 'LOCATION_IN_FUTURE',
   'registrationNumber must be like TN 01 AB 1234 or 22 BH 1234 AA':
     'INVALID_REGISTRATION_NUMBER',
@@ -235,6 +243,11 @@ export const ERROR_CODE_PATTERNS: readonly (readonly [
   RegExp,
   string,
 ])[] = [
+  [
+    'Only ₹${toRupees(refundable)} can be refunded on this booking; issue it with refund: false if it was settled another way',
+    /^Only ₹.+ can be refunded on this booking; issue it with refund: false if it was settled another way$/,
+    'REFUND_ABOVE_PAID',
+  ],
   [
     "After submitting, only contact details can be changed here. Contact GoCabxi to change: ${locked.join(', ')}",
     /^After submitting, only contact details can be changed here\. Contact GoCabxi to change: .+$/,
@@ -261,6 +274,11 @@ export const ERROR_CODE_PATTERNS: readonly (readonly [
     'RESCHEDULE_CLOSED',
   ],
   [
+    'At most ₹${toRupees(tollsLeft)} of tolls and parking can still be credited',
+    /^At most ₹.+ of tolls and parking can still be credited$/,
+    'CREDIT_ABOVE_INVOICE',
+  ],
+  [
     'The new pickup must be at least ${policy.cutoffHours} hours from now',
     /^The new pickup must be at least .+ hours from now$/,
     'PICKUP_TOO_SOON',
@@ -274,6 +292,11 @@ export const ERROR_CODE_PATTERNS: readonly (readonly [
     '${c.code} is for customers who have travelled with us',
     /^.+ is for customers who have travelled with us$/,
     'COUPON_EXISTING_CUSTOMERS_ONLY',
+  ],
+  [
+    'At most ₹${toRupees(fareLeft)} of the fare can still be credited',
+    /^At most ₹.+ of the fare can still be credited$/,
+    'CREDIT_ABOVE_INVOICE',
   ],
   [
     'A booking that is ${booking.status} cannot become cancelled',
@@ -379,6 +402,11 @@ export const ERROR_CODE_PATTERNS: readonly (readonly [
     'A report covers at most ${MAX_DAYS} days',
     /^A report covers at most .+ days$/,
     'PERIOD_TOO_LONG',
+  ],
+  [
+    '${k} must be a date (YYYY-MM-DD)',
+    /^.+ must be a date \(YYYY-MM-DD\)$/,
+    'INVALID_DATE',
   ],
   [
     'A ${trip.status} trip cannot be completed',

@@ -1,15 +1,18 @@
 import type { BillingService } from './billing.service.js';
 
-type InvoiceView = ReturnType<BillingService['invoiceView']>;
+type InvoiceView = ReturnType<BillingService['invoiceView']> & {
+  creditNotes?: { number: string; total: number }[];
+  netTotal?: number;
+};
 
-const escape = (v: unknown) =>
-  String(v ?? '')
+export const escape = (v: unknown) =>
+  (typeof v === 'string' || typeof v === 'number' ? String(v) : '')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
 
-const inr = (n: number) =>
+export const inr = (n: number) =>
   '₹' +
   n.toLocaleString('en-IN', {
     minimumFractionDigits: 2,
@@ -57,7 +60,7 @@ export function invoiceHtml(i: InvoiceView): string {
   <div class="muted">Booking: ${escape(i.bookingReference)}</div></div>
 </div>
 <div class="grid">
- <div><div class="muted">Billed to</div><div>${escape(c.name)}</div><div class="muted">${escape(c.mobile)} ${escape(c.email)}</div></div>
+ <div><div class="muted">Billed to</div>${billedTo(c)}</div>
  <div><div class="muted">Place of supply</div><div>${escape(i.placeOfSupply)}</div><div class="muted">SAC ${escape(i.sac)} · Passenger transport</div></div>
 </div>
 <table><thead><tr><th>Description</th><th class="r">Amount</th></tr></thead>
@@ -68,6 +71,23 @@ export function invoiceHtml(i: InvoiceView): string {
  <tr><td>Total</td><td class="r">${inr(i.total)}</td></tr>
  <tr><td>Paid</td><td class="r">${inr(i.paid)}</td></tr>
 </tfoot></table>
+${
+  i.creditNotes?.length
+    ? `<p class="muted">Credit notes against this invoice: ${i.creditNotes
+        .map((n) => `${escape(n.number)} (${inr(n.total)})`)
+        .join(', ')}. Net: ${inr(i.netTotal ?? i.total)}.</p>`
+    : ''
+}
 <p class="muted">This is a computer-generated invoice.</p>
 </body></html>`;
+}
+
+/** The buyer: a company with its GSTIN (B2B), or the customer. */
+export function billedTo(c: Record<string, string | null>): string {
+  if (c.gstin || c.address) {
+    return `<div>${escape(c.name)}</div><div class="muted">${escape(c.address)}</div>
+  <div class="muted">GSTIN: ${escape(c.gstin) || '—'} · State: ${escape(c.state)}</div>
+  ${c.employee ? `<div class="muted">Employee: ${escape(c.employee)}${c.costCenter ? ` · Cost center: ${escape(c.costCenter)}` : ''}</div>` : ''}`;
+  }
+  return `<div>${escape(c.name)}</div><div class="muted">${escape(c.mobile)} ${escape(c.email)}</div>`;
 }

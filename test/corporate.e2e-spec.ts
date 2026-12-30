@@ -21,6 +21,7 @@ import {
   vendorCommercialTerms,
   invoices,
   vendorEarnings,
+  creditNotes,
 } from '../src/database/schema.js';
 import { DistanceService } from '../src/maps/distance.service.js';
 import { RazorpayClient } from '../src/payments/razorpay.client.js';
@@ -683,6 +684,40 @@ describe('Corporate bookings (e2e)', () => {
       status: 'paid',
       payments: [expect.anything(), expect.anything()],
     });
+  });
+
+  it('credits a postpaid company on its statement, not by refund', async () => {
+    const [inv] = await db
+      .select({ number: invoices.number })
+      .from(invoices)
+      .innerJoin(bookings, eq(bookings.id, invoices.bookingId))
+      .where(eq(bookings.reference, first));
+    const note = await as(finance)
+      .post(
+        `/api/v1/admin/invoices/${encodeURIComponent(inv.number)}/credit-notes`,
+        {
+          fareAmount: 100,
+          reason: 'Waiting time disputed',
+        },
+      )
+      .expect(201);
+    expect(note.body).toMatchObject({
+      settlement: 'statement',
+      refunds: [],
+      total: 105,
+      customer: { gstin: '33AABCA1234F1Z5' },
+    });
+    // Off what the company owes: ₹1587.60 unbilled less the ₹105 credit.
+    expect(await credit()).toEqual({ outstanding: 1482.6, available: 2517.4 });
+    await db
+      .update(creditNotes)
+      .set({ issuedAt: new Date(Date.now() - 86_400_000) })
+      .where(eq(creditNotes.reason, 'Waiting time disputed'));
+    const day = istDate(new Date(Date.now() - 86_400_000));
+    const onlyCredit = await as(finance)
+      .post(`${base()}/statements`, { from: day, to: day })
+      .expect(400);
+    expect(onlyCredit.body.code).toBe('CREDITS_EXCEED_CHARGES');
   });
 
   it('uses a company rate card over the public rate', async () => {

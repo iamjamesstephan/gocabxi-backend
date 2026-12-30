@@ -6,7 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectDrizzle } from '@nestjs/drizzle';
-import { and, desc, eq, gte, inArray, lt, sql, sum } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, lt, sql, sum } from 'drizzle-orm';
 import type { PgAsyncDatabase } from 'drizzle-orm/pg-core';
 import { recordAudit } from '../audit/record-audit.js';
 import type { AuthUser } from '../auth/auth-user.js';
@@ -16,6 +16,7 @@ import type { Database } from '../database/database.module.js';
 import {
   bookings,
   corporateAccounts,
+  creditNotes,
   cities,
   finalFares,
   invoiceCounters,
@@ -272,7 +273,7 @@ export class BillingService {
         ),
       );
     if (!row) throw new NotFoundException('No invoice yet for this booking');
-    return this.invoiceView(row.invoice, reference);
+    return this.withCreditNotes(row.invoice, reference);
   }
 
   async invoiceByNumber(number: string) {
@@ -282,7 +283,7 @@ export class BillingService {
       .innerJoin(bookings, eq(bookings.id, invoices.bookingId))
       .where(eq(invoices.number, number));
     if (!row) throw new NotFoundException('Invoice not found');
-    return this.invoiceView(row.invoice, row.reference);
+    return this.withCreditNotes(row.invoice, row.reference);
   }
 
   async listInvoices(filter: { from?: string; to?: string }) {
@@ -301,6 +302,26 @@ export class BillingService {
       .orderBy(desc(invoices.issuedAt))
       .limit(200);
     return rows.map((r) => this.invoiceView(r.invoice, r.reference));
+  }
+
+  /** The invoice with the credit notes against it and what it comes to now. */
+  private async withCreditNotes(i: Invoice, reference: string) {
+    const notes = await this.db
+      .select()
+      .from(creditNotes)
+      .where(eq(creditNotes.invoiceId, i.id))
+      .orderBy(asc(creditNotes.issuedAt));
+    const credited = notes.reduce((s, n) => s + n.totalPaise, 0);
+    return {
+      ...this.invoiceView(i, reference),
+      creditNotes: notes.map((n) => ({
+        number: n.number,
+        issuedAt: n.issuedAt,
+        reason: n.reason,
+        total: toRupees(n.totalPaise),
+      })),
+      netTotal: toRupees(i.totalPaise - credited),
+    };
   }
 
   invoiceView(i: Invoice, bookingReference?: string) {

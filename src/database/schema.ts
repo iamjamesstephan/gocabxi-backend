@@ -2064,19 +2064,28 @@ export const corporateStatementItems = pgTable(
     bookingId: uuid('booking_id')
       .notNull()
       .references(() => bookings.id, { onDelete: 'restrict' }),
-    /** trip | cancellation */
+    /** trip | cancellation | credit_note (a negative amount) */
     kind: varchar('kind', { length: 15 }).notNull(),
     invoiceId: uuid('invoice_id').references(() => invoices.id, {
       onDelete: 'restrict',
     }),
+    creditNoteId: uuid('credit_note_id').references(
+      (): AnyPgColumn => creditNotes.id,
+      { onDelete: 'restrict' },
+    ),
     amountPaise: integer('amount_paise').notNull(),
     createdAt: timestamp('created_at', { withTimezone: true })
       .notNull()
       .defaultNow(),
   },
   (t) => [
-    // A booking is billed once.
-    uniqueIndex('corporate_statement_items_booking_unique').on(t.bookingId),
+    // A booking is billed once; a credit note is credited once.
+    uniqueIndex('corporate_statement_items_booking_unique')
+      .on(t.bookingId)
+      .where(sql`${t.kind} in ('trip', 'cancellation')`),
+    uniqueIndex('corporate_statement_items_credit_note_unique')
+      .on(t.creditNoteId)
+      .where(sql`${t.creditNoteId} is not null`),
   ],
 );
 
@@ -2087,3 +2096,65 @@ export const statementCounters = pgTable('statement_counters', {
 
 export type CorporateAccount = typeof corporateAccounts.$inferSelect;
 export type CorporateMember = typeof corporateMembers.$inferSelect;
+
+// ---------------------------------------------------------------------------
+// Credit notes (GST: reducing an invoice after it is issued)
+// ---------------------------------------------------------------------------
+
+/**
+ * Lowers an issued invoice: a fare correction or a goodwill refund. Its own
+ * number series; GST is reversed at the invoice's rate and split. The money
+ * goes back to the customer's payment, or off a postpaid company's next
+ * statement.
+ */
+export const creditNotes = pgTable(
+  'credit_notes',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    /** `GCN/2627/000001`: within GST's 16 characters. */
+    number: varchar('number', { length: 16 }).notNull().unique(),
+    financialYear: varchar('financial_year', { length: 7 }).notNull(),
+    invoiceId: uuid('invoice_id')
+      .notNull()
+      .references(() => invoices.id, { onDelete: 'restrict' }),
+    bookingId: uuid('booking_id')
+      .notNull()
+      .references(() => bookings.id, { onDelete: 'restrict' }),
+    issuedAt: timestamp('issued_at', { withTimezone: true }).notNull(),
+    reason: text('reason').notNull(),
+    /** Fare credited, before GST. */
+    taxablePaise: integer('taxable_paise').notNull(),
+    /** Tolls/parking credited (no GST). */
+    nonTaxablePaise: integer('non_taxable_paise').notNull(),
+    cgstPaise: integer('cgst_paise').notNull(),
+    sgstPaise: integer('sgst_paise').notNull(),
+    igstPaise: integer('igst_paise').notNull(),
+    totalPaise: integer('total_paise').notNull(),
+    /** refund (to the payment) | statement (postpaid) | none (settled another way). */
+    settlement: varchar('settlement', { length: 10 }).notNull(),
+    /** Taken off the vendor's payout for this trip. */
+    vendorRecoveryPaise: integer('vendor_recovery_paise').notNull().default(0),
+    createdBy: uuid('created_by').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    index('credit_notes_invoice_idx').on(t.invoiceId),
+    index('credit_notes_issued_idx').on(t.issuedAt),
+    check(
+      'credit_notes_amounts',
+      sql`${t.taxablePaise} >= 0 and ${t.nonTaxablePaise} >= 0 and ${t.totalPaise} > 0
+        and ${t.vendorRecoveryPaise} >= 0`,
+    ),
+  ],
+);
+
+export const creditNoteCounters = pgTable('credit_note_counters', {
+  financialYear: varchar('financial_year', { length: 7 }).primaryKey(),
+  lastNumber: integer('last_number').notNull(),
+});
+
+export type CreditNote = typeof creditNotes.$inferSelect;

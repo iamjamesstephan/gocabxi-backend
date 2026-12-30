@@ -43,6 +43,7 @@ import {
   corporateMembers,
   corporateStatementItems,
   corporateStatements,
+  creditNotes,
   invoices,
   quotes,
   roles,
@@ -655,7 +656,8 @@ export class CorporateService {
     const id = await this.db.transaction(async (tx) => {
       const account = await this.mustExist(tx, accountId, true);
       const unbilled = sql`not exists (select 1 from ${corporateStatementItems}
-        where ${corporateStatementItems.bookingId} = ${bookings.id})`;
+        where ${corporateStatementItems.bookingId} = ${bookings.id}
+          and ${corporateStatementItems.kind} in ('trip', 'cancellation'))`;
       const trips = await tx
         .select({ bookingId: bookings.id, invoice: invoices })
         .from(bookings)
@@ -686,7 +688,22 @@ export class CorporateService {
             unbilled,
           ),
         );
-      if (trips.length + cancellations.length === 0)
+      // Credit notes on the company's postpaid invoices come off (GST).
+      const credits = await tx
+        .select({ bookingId: creditNotes.bookingId, note: creditNotes })
+        .from(creditNotes)
+        .innerJoin(bookings, eq(bookings.id, creditNotes.bookingId))
+        .where(
+          and(
+            eq(bookings.corporateAccountId, account.id),
+            eq(creditNotes.settlement, 'statement'),
+            gte(creditNotes.issuedAt, start),
+            lt(creditNotes.issuedAt, end),
+            sql`not exists (select 1 from ${corporateStatementItems}
+              where ${corporateStatementItems.creditNoteId} = ${creditNotes.id})`,
+          ),
+        );
+      if (trips.length + cancellations.length + credits.length === 0)
         throw new BadRequestException('Nothing to bill for this period');
       const items = [
         ...trips.map((t) => ({
@@ -701,8 +718,19 @@ export class CorporateService {
           invoiceId: null,
           amountPaise: c.chargePaise ?? 0,
         })),
+        ...credits.map((c) => ({
+          bookingId: c.bookingId,
+          kind: 'credit_note',
+          invoiceId: c.note.invoiceId,
+          creditNoteId: c.note.id,
+          amountPaise: -c.note.totalPaise,
+        })),
       ];
       const totalPaise = items.reduce((s, i) => s + i.amountPaise, 0);
+      if (totalPaise < 0)
+        throw new BadRequestException(
+          'The credits are more than the charges; include them in a longer period',
+        );
       const now = new Date();
       const fy = financialYear(now);
       const [counter] = await tx
@@ -768,11 +796,16 @@ export class CorporateService {
         booking: bookings,
         employee: users.fullName,
         invoiceNumber: invoices.number,
+        creditNoteNumber: creditNotes.number,
       })
       .from(corporateStatementItems)
       .innerJoin(bookings, eq(bookings.id, corporateStatementItems.bookingId))
       .innerJoin(users, eq(users.id, bookings.customerUserId))
       .leftJoin(invoices, eq(invoices.id, corporateStatementItems.invoiceId))
+      .leftJoin(
+        creditNotes,
+        eq(creditNotes.id, corporateStatementItems.creditNoteId),
+      )
       .where(eq(corporateStatementItems.statementId, id))
       .orderBy(asc(bookings.pickupAt));
     const items = rows.map((r) => ({
@@ -785,13 +818,14 @@ export class CorporateService {
       passenger: r.booking.passengerName,
       costCenter: r.booking.costCenter,
       invoiceNumber: r.invoiceNumber,
+      creditNoteNumber: r.creditNoteNumber,
       amount: toRupees(r.item.amountPaise),
     }));
     const byCostCenter = new Map<string, { trips: number; amount: number }>();
     for (const r of rows) {
       const key = r.booking.costCenter ?? '(none)';
       const entry = byCostCenter.get(key) ?? { trips: 0, amount: 0 };
-      entry.trips += 1;
+      if (r.item.kind === 'trip') entry.trips += 1;
       entry.amount += r.item.amountPaise;
       byCostCenter.set(key, entry);
     }
@@ -839,6 +873,7 @@ export class CorporateService {
           passenger: i.passenger,
           costCenter: i.costCenter,
           invoiceNumber: i.invoiceNumber,
+          creditNoteNumber: i.creditNoteNumber ?? '',
           amount: i.amount,
         })),
       ),
@@ -1025,7 +1060,8 @@ export class CorporateService {
           eq(bookings.corporateAccountId, accountId),
           eq(bookings.postpaid, true),
           sql`not exists (select 1 from ${corporateStatementItems}
-            where ${corporateStatementItems.bookingId} = ${bookings.id})`,
+            where ${corporateStatementItems.bookingId} = ${bookings.id}
+              and ${corporateStatementItems.kind} in ('trip', 'cancellation'))`,
         ),
       );
     const [billed] = await db
@@ -1041,7 +1077,23 @@ export class CorporateService {
           eq(corporateStatements.status, 'issued'),
         ),
       );
-    return (unbilled?.v ?? 0) + (billed?.v ?? 0);
+    const [credits] = await db
+      .select({
+        v: sql<number>`coalesce(sum(${creditNotes.totalPaise}), 0)`.mapWith(
+          Number,
+        ),
+      })
+      .from(creditNotes)
+      .innerJoin(bookings, eq(bookings.id, creditNotes.bookingId))
+      .where(
+        and(
+          eq(bookings.corporateAccountId, accountId),
+          eq(creditNotes.settlement, 'statement'),
+          sql`not exists (select 1 from ${corporateStatementItems}
+            where ${corporateStatementItems.creditNoteId} = ${creditNotes.id})`,
+        ),
+      );
+    return (unbilled?.v ?? 0) + (billed?.v ?? 0) - (credits?.v ?? 0);
   }
 
   private async offer(bookingId: string) {

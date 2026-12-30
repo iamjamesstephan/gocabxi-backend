@@ -439,6 +439,24 @@ Also `GET /api/v1/admin/settlements`, `/admin/settlements/{ref}`, `/admin/vendor
 (account number masked). Money is moved outside the system (bank transfer); RazorpayX payouts can come
 later.
 
+### Credit notes
+
+GST: an invoice cannot be changed once issued; a credit note lowers it.
+
+- **Finance** (`invoices.create`): `POST /api/v1/admin/invoices/{number}/credit-notes` (number URL-encoded,
+  e.g. `GCX%2F2627%2F000001`) with `fareAmount` (before GST) and/or `tollsAmount` and a `reason`. GST is
+  reversed at the invoice's rate and split as on the invoice (CGST + SGST, or IGST); the last credit
+  takes exactly the GST left, so credits never add up to more than the invoice. Its own series,
+  `GCN/2627/000001`. Audited.
+- **The money:** refunded to the customer's payments at once (`refund: false` when paid back another
+  way). For a postpaid company it comes off the next statement instead (and off what they owe).
+- **The vendor:** GoCabxi bears the credit unless `recoverFromVendor: true`, which works the vendor's
+  payout out again on the lower fare, only while that trip is not yet settled.
+- **Where it shows:** on the invoice (`creditNotes`, `netTotal`) and the printable invoice; printable
+  credit notes at `GET /api/v1/admin/credit-notes/{number}/html` and, for the customer,
+  `GET /api/v1/bookings/{ref}/credit-notes/{number}/html`. The register for GST returns:
+  `GET /api/v1/admin/credit-notes?from=&to=` and `/api/v1/admin/credit-notes.csv`.
+
 ### Corporate bookings
 
 SRS §26 (CORP-001 to CORP-006). Phase 1: Operations set companies up and can book for them; employees
