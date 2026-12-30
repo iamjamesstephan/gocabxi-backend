@@ -439,6 +439,35 @@ Also `GET /api/v1/admin/settlements`, `/admin/settlements/{ref}`, `/admin/vendor
 (account number masked). Money is moved outside the system (bank transfer); RazorpayX payouts can come
 later.
 
+### Website content (CMS)
+
+Admin and Marketing manage it (`cms.view/create/edit/delete`) under `/api/v1/admin/cms`. The website reads
+published content, with no sign-in, under `/api/v1/content` (cached 60 s).
+
+- **Images**: `POST /admin/cms/images` (multipart `file` and `alt`; JPEG, PNG or WebP up to 5 MB). They're
+  public at `/api/v1/content/images/{id}.{ext}`, cached for a year (Cloudflare keeps them at the edge).
+  Content refers to images by id; responses give `{ id, url, alt }` with a path, so the website adds the API
+  host. An image in use can't be deleted.
+- **Pages** (`about-us`, `terms-and-conditions`, `refund-policy`, `privacy-policy`, `contact-us`, `careers`, ...):
+  `PUT /admin/cms/pages/{slug}` saves a draft (`title`, `effectiveDate`, `sections: [{ key, title, html }]`,
+  `data` for structured extras, `seo`). `POST .../publish` makes it live and `.../unpublish` takes it down.
+  The website reads `GET /content/pages/{slug}`.
+- **Blog and media** (`{kind}` = `blog` | `media`): `/admin/cms/posts/{kind}` and
+  `/admin/cms/categories/{kind}`; authors at `/admin/cms/authors`. Status goes draft → review → published (a
+  future `publishAt` schedules it) → archived, via `POST .../{id}/status`. Also `.../duplicate`. Blog posts
+  need an excerpt, content, featured image, category and author before publishing. The website reads
+  `GET /content/posts/{kind}?category=&tag=&q=&featured=&page=&pageSize=` and `/content/posts/{kind}/{slug}`
+  (with related posts), plus `/content/categories/{kind}`.
+- **Banners** by placement (`home_hero`, ...) with optional start and end dates; **testimonials**; **popular
+  routes and destinations** (`/admin/cms/places/{route|destination}`, read at `/content/places/{kind}[/{slug}]`).
+- **SEO**: every page, post and place has `seo` (title, description, keywords, canonical URL, OG title,
+  description and image, robots, schema type, sitemap switch), with defaults from its title and excerpt.
+  Other paths (home, listings) go in `/admin/cms/seo` and are read with `GET /content/seo?path=/`.
+  `GET /content/sitemap` lists every indexable path for sitemap.xml: `/{page}`, `/blog/{slug}`,
+  `/media/{slug}`, `/routes/{slug}`, `/destinations/{slug}`.
+- **Editor HTML is cleaned when saved**: formatting, links, tables, images and YouTube or Vimeo embeds stay;
+  scripts, styles, event handlers and `javascript:` links are removed.
+
 ### Documents and photos
 
 Files live in one **private** Cloudflare R2 bucket (`R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`,

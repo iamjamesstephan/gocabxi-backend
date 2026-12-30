@@ -2223,3 +2223,189 @@ export const documents = pgTable(
 );
 
 export type DocumentRow = typeof documents.$inferSelect;
+
+// ---------------------------------------------------------------------------
+// CMS: website content (Super Admin UI §26, Customer UI static pages and blog)
+// ---------------------------------------------------------------------------
+
+/** Images for website content. Public: served by the API with long caching. */
+export const cmsImages = pgTable('cms_images', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  key: varchar('key', { length: 200 }).notNull().unique(),
+  contentType: varchar('content_type', { length: 50 }).notNull(),
+  sizeBytes: integer('size_bytes').notNull(),
+  alt: varchar('alt', { length: 200 }),
+  uploadedBy: uuid('uploaded_by').references(() => users.id, {
+    onDelete: 'set null',
+  }),
+  createdAt: timestamp('created_at', { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
+/**
+ * A content page (about-us, terms-and-conditions, ...). Edits go to `draft`;
+ * publishing copies it to `live`, which is all the website sees.
+ */
+export const cmsPages = pgTable('cms_pages', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  slug: varchar('slug', { length: 80 }).notNull().unique(),
+  /** `{ title, effectiveDate, sections: [{ key, title, html }], data, seo }` */
+  draft: jsonb('draft').notNull(),
+  live: jsonb('live'),
+  publishedAt: timestamp('published_at', { withTimezone: true }),
+  updatedBy: uuid('updated_by').references(() => users.id, {
+    onDelete: 'set null',
+  }),
+  ...timestamps,
+});
+
+export const cmsCategories = pgTable(
+  'cms_categories',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    /** blog | media */
+    kind: varchar('kind', { length: 10 }).notNull(),
+    name: varchar('name', { length: 80 }).notNull(),
+    slug: varchar('slug', { length: 80 }).notNull(),
+    sortOrder: integer('sort_order').notNull().default(0),
+    ...timestamps,
+  },
+  (t) => [uniqueIndex('cms_categories_slug_unique').on(t.kind, t.slug)],
+);
+
+export const cmsAuthors = pgTable('cms_authors', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  name: varchar('name', { length: 120 }).notNull(),
+  slug: varchar('slug', { length: 80 }).notNull().unique(),
+  bio: text('bio'),
+  photoId: uuid('photo_id').references(() => cmsImages.id, {
+    onDelete: 'restrict',
+  }),
+  ...timestamps,
+});
+
+/**
+ * Blog articles and media items (press, news, events). `published` with a
+ * future `publishAt` is scheduled.
+ */
+export const cmsPosts = pgTable(
+  'cms_posts',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    /** blog | media */
+    kind: varchar('kind', { length: 10 }).notNull(),
+    slug: varchar('slug', { length: 120 }).notNull(),
+    title: varchar('title', { length: 200 }).notNull(),
+    excerpt: text('excerpt'),
+    /** Sanitised HTML from the editor. */
+    html: text('html').notNull().default(''),
+    featuredImageId: uuid('featured_image_id').references(() => cmsImages.id, {
+      onDelete: 'restrict',
+    }),
+    categoryId: uuid('category_id').references(() => cmsCategories.id, {
+      onDelete: 'restrict',
+    }),
+    authorId: uuid('author_id').references(() => cmsAuthors.id, {
+      onDelete: 'restrict',
+    }),
+    tags: text('tags')
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    featured: boolean('featured').notNull().default(false),
+    /** draft | review | published | archived */
+    status: varchar('status', { length: 10 }).notNull().default('draft'),
+    publishAt: timestamp('publish_at', { withTimezone: true }),
+    readingMinutes: integer('reading_minutes').notNull().default(1),
+    /** Media items: press_release | news | event | announcement | other. */
+    mediaType: varchar('media_type', { length: 20 }),
+    source: varchar('source', { length: 120 }),
+    externalUrl: varchar('external_url', { length: 500 }),
+    relatedPostIds: jsonb('related_post_ids').notNull().default([]),
+    seo: jsonb('seo').notNull().default({}),
+    createdBy: uuid('created_by').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    updatedBy: uuid('updated_by').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex('cms_posts_slug_unique').on(t.kind, t.slug),
+    index('cms_posts_listing_idx').on(t.kind, t.status, t.publishAt),
+  ],
+);
+
+export const cmsBanners = pgTable(
+  'cms_banners',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    /** Where it shows, e.g. `home_hero`, `offers`. */
+    placement: varchar('placement', { length: 40 }).notNull(),
+    title: varchar('title', { length: 150 }).notNull(),
+    subtitle: varchar('subtitle', { length: 300 }),
+    imageId: uuid('image_id')
+      .notNull()
+      .references(() => cmsImages.id, { onDelete: 'restrict' }),
+    mobileImageId: uuid('mobile_image_id').references(() => cmsImages.id, {
+      onDelete: 'restrict',
+    }),
+    linkUrl: varchar('link_url', { length: 500 }),
+    ctaLabel: varchar('cta_label', { length: 40 }),
+    sortOrder: integer('sort_order').notNull().default(0),
+    startsAt: timestamp('starts_at', { withTimezone: true }),
+    endsAt: timestamp('ends_at', { withTimezone: true }),
+    isActive: boolean('is_active').notNull().default(true),
+    ...timestamps,
+  },
+  (t) => [index('cms_banners_placement_idx').on(t.placement, t.sortOrder)],
+);
+
+export const cmsTestimonials = pgTable('cms_testimonials', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  name: varchar('name', { length: 120 }).notNull(),
+  location: varchar('location', { length: 120 }),
+  rating: integer('rating').notNull(),
+  quote: text('quote').notNull(),
+  photoId: uuid('photo_id').references(() => cmsImages.id, {
+    onDelete: 'restrict',
+  }),
+  sortOrder: integer('sort_order').notNull().default(0),
+  isActive: boolean('is_active').notNull().default(true),
+  ...timestamps,
+});
+
+/** Popular routes (`chennai-to-bangalore`) and destinations: SEO landing pages. */
+export const cmsPlaces = pgTable(
+  'cms_places',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    /** route | destination */
+    kind: varchar('kind', { length: 12 }).notNull(),
+    slug: varchar('slug', { length: 120 }).notNull(),
+    title: varchar('title', { length: 200 }).notNull(),
+    /** Routes: from and to. */
+    fromName: varchar('from_name', { length: 100 }),
+    toName: varchar('to_name', { length: 100 }),
+    summary: text('summary'),
+    html: text('html').notNull().default(''),
+    imageId: uuid('image_id').references(() => cmsImages.id, {
+      onDelete: 'restrict',
+    }),
+    seo: jsonb('seo').notNull().default({}),
+    sortOrder: integer('sort_order').notNull().default(0),
+    isActive: boolean('is_active').notNull().default(true),
+    ...timestamps,
+  },
+  (t) => [uniqueIndex('cms_places_slug_unique').on(t.kind, t.slug)],
+);
+
+/** SEO for any website path (home, listing pages) not covered above. */
+export const cmsSeo = pgTable('cms_seo', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  path: varchar('path', { length: 200 }).notNull().unique(),
+  seo: jsonb('seo').notNull(),
+  ...timestamps,
+});

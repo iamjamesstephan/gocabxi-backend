@@ -25,6 +25,7 @@ import { BillingModule } from './billing/billing.module.js';
 import { RateLimitModule } from './security/rate-limit.module.js';
 import { DocumentsModule } from './documents/documents.module.js';
 import { FilesModule } from './files/files.module.js';
+import { CmsModule } from './cms/cms.module.js';
 import { CreditNotesModule } from './credit-notes/credit-notes.module.js';
 import { CorporateModule } from './corporate/corporate.module.js';
 import { TrackingModule } from './tracking/tracking.module.js';
@@ -70,6 +71,7 @@ import { SettlementsModule } from './settlements/settlements.module.js';
     TrackingModule,
     CorporateModule,
     CreditNotesModule,
+    CmsModule,
     PaymentsModule,
   ],
   controllers: [HealthController],
