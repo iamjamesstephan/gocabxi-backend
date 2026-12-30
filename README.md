@@ -439,6 +439,38 @@ Also `GET /api/v1/admin/settlements`, `/admin/settlements/{ref}`, `/admin/vendor
 (account number masked). Money is moved outside the system (bank transfer); RazorpayX payouts can come
 later.
 
+### Corporate bookings
+
+SRS §26 (CORP-001 to CORP-006). Phase 1: Operations set companies up and can book for them; employees
+book on the company account in the customer app. A company self-service portal is Phase 2.
+
+- **Accounts** (`corporate.*`, under `/api/v1/admin/corporate/accounts`): company profile with legal name,
+  GSTIN, billing address, state and email, contact, and optional cost centers (a fixed list, and whether
+  every booking must name one). `suspend` / `activate` (no new bookings while suspended).
+- **Terms** (`PUT …/{id}/terms`, `corporate.configure`, with a reason, audited): `prepaid` (each booking
+  is paid as usual) or `postpaid` with a `creditLimit` and `creditDays`; a contract `discountPercent` off
+  the fare before GST; and `approvalRequired`. A pricing rule with `corporateAccountId` is the company's
+  own rate card (CORP-002), used instead of the public rate.
+- **Authorised users** (`…/{id}/members`): added by mobile, with a role (`employee` books; `approver`
+  also approves; `admin` also sees all the company's bookings and statements), employee code and default
+  cost center. A new number gets a customer account, so they sign in with an OTP.
+- **Employees** (customer app): `GET /api/v1/corporate/accounts`, then for a quote
+  `GET …/accounts/{id}/quotes/{quoteId}` (the contract fares) and `POST …/accounts/{id}/bookings` with
+  `costCenter`. Postpaid bookings take no payment. With approval on, an employee's booking waits as
+  `pending_approval`; approvers use `GET /api/v1/corporate/approvals` and `…/{ref}/approve` or `reject`
+  (not their own). Operations can do the same under `/api/v1/admin/corporate`, and book for an employee
+  with `POST …/accounts/{id}/bookings` `{ memberId, … }` (no approval needed).
+- **Credit** (CORP-003): a postpaid booking is refused when it is more than the available credit (limit
+  less unpaid statements and bookings not billed yet, at their fare).
+- **Invoices and statements** (CORP-005): a company booking's invoice is made out to the company with its
+  GSTIN, employee and cost center; postpaid invoices are issued without waiting for payment. Finance bills
+  a past period with `POST …/accounts/{id}/statements` `{ from, to }`: every postpaid trip invoice and
+  cancellation charge not billed before, with a summary by cost center and a CSV. `POST
+  /api/v1/admin/corporate/statements/{id}/payments` records money received (NEFT, cheque…); a statement
+  past its due date with a balance shows as overdue. Company admins see their statements in the app.
+- Company discounts are GoCabxi's, like coupons: the vendor is paid on the fare before the discount. A
+  postpaid cancellation charge goes on the next statement.
+
 ### Live tracking
 
 SRS OBJ-006, CUS-APP-005, VEN-009.

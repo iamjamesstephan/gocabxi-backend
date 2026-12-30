@@ -15,6 +15,7 @@ import { toPaise, toRupees } from '../common/money.js';
 import type { Database } from '../database/database.module.js';
 import {
   bookings,
+  corporateAccounts,
   cities,
   finalFares,
   invoiceCounters,
@@ -431,7 +432,8 @@ export class BillingService {
       .limit(1);
     if (open) return fail('A refund on this booking is still pending');
     const paid = await this.netPaid(tx, bookingId);
-    if (paid < fare.totalPaise) {
+    // Postpaid company bookings are paid on the company's statement (CORP-003).
+    if (!booking.postpaid && paid < fare.totalPaise) {
       return fail(`₹${toRupees(fare.totalPaise - paid)} is still due`);
     }
     const company = await this.settings.company(tx);
@@ -456,6 +458,12 @@ export class BillingService {
       })
       .from(users)
       .where(eq(users.id, booking.customerUserId));
+    const [company_] = booking.corporateAccountId
+      ? await tx
+          .select()
+          .from(corporateAccounts)
+          .where(eq(corporateAccounts.id, booking.corporateAccountId))
+      : [];
     const booked = fareOf(booking);
     const lines: InvoiceLine[] = [
       ...booked.lines
@@ -501,12 +509,25 @@ export class BillingService {
         bookingId,
         issuedAt: now,
         supplier: company,
-        customer: {
-          name: customer?.name || booking.passengerName,
-          mobile: customer?.mobile ?? booking.passengerMobile,
-          email: customer?.email ?? booking.passengerEmail,
-          passengerName: booking.passengerName,
-        },
+        customer: company_
+          ? {
+              // B2B: billed to the company, with its GSTIN (CORP-005).
+              name: company_.legalName,
+              gstin: company_.gstin,
+              address: company_.billingAddress,
+              state: company_.billingState,
+              email: company_.billingEmail,
+              accountCode: company_.code,
+              employee: customer?.name ?? null,
+              costCenter: booking.costCenter,
+              passengerName: booking.passengerName,
+            }
+          : {
+              name: customer?.name || booking.passengerName,
+              mobile: customer?.mobile ?? booking.passengerMobile,
+              email: customer?.email ?? booking.passengerEmail,
+              passengerName: booking.passengerName,
+            },
         placeOfSupply,
         interState,
         sac: company.sac,

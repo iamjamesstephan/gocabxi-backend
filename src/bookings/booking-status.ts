@@ -1,6 +1,7 @@
 import { randomInt } from 'node:crypto';
 
 export type BookingStatus =
+  | 'pending_approval'
   | 'pending_payment'
   | 'payment_confirmed'
   | 'confirmed'
@@ -20,6 +21,8 @@ export type BookingStatus =
  * vendor; a vendor that loses its driver goes back to `vendor_accepted`.
  */
 export const TRANSITIONS: Record<BookingStatus, readonly BookingStatus[]> = {
+  // A company approver decides; postpaid goes straight to confirmed.
+  pending_approval: ['pending_payment', 'confirmed', 'cancelled'],
   pending_payment: ['payment_confirmed', 'cancelled'],
   payment_confirmed: ['confirmed', 'cancelled'],
   confirmed: ['vendor_offered', 'cancelled'],

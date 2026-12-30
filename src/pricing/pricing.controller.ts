@@ -39,12 +39,19 @@ export class PricingController {
   @ApiQuery({ name: 'serviceType', required: false, enum: SERVICE_TYPE_KEYS })
   @ApiQuery({ name: 'vehicleCategoryId', required: false })
   @ApiQuery({ name: 'cityId', required: false })
+  @ApiQuery({ name: 'corporateAccountId', required: false })
   list(
     @Query('serviceType') serviceType?: string,
     @Query('vehicleCategoryId') vehicleCategoryId?: string,
     @Query('cityId') cityId?: string,
+    @Query('corporateAccountId') corporateAccountId?: string,
   ) {
-    return this.pricing.list({ serviceType, vehicleCategoryId, cityId });
+    return this.pricing.list({
+      serviceType,
+      vehicleCategoryId,
+      cityId,
+      corporateAccountId,
+    });
   }
 
   /** The fare a trip would get now: which rule applies and the breakdown. */

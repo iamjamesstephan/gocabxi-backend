@@ -34,7 +34,10 @@ import type { QuoteOption } from '../quotes/quotes.service.js';
 import { normalizeEmail, normalizeMobile } from '../users/contact.js';
 import { CouponsService } from '../coupons/coupons.service.js';
 import type { AppliedCoupon } from '../coupons/coupon-rules.js';
-import { withDiscount } from '../pricing/fare-calculator.js';
+import {
+  withDiscount,
+  type FareBreakdown,
+} from '../pricing/fare-calculator.js';
 import {
   canTransition,
   COMPLETED_STATUSES,
@@ -58,6 +61,26 @@ interface FareSnapshot {
   quotedAt: string;
   /** Coupons applied, with their terms, so re-pricing keeps the discount. */
   coupons?: AppliedCoupon[];
+  /** A company booking's contract terms, so re-pricing keeps them. */
+  corporate?: { accountId: string; discountBp: number };
+}
+
+/**
+ * A booking billed to a company (SRS §26), worked out by CorporateService:
+ * the contract fare is priced before the transaction; `check` runs inside it
+ * (locks the account, checks credit).
+ */
+export interface CorporateBooking {
+  accountId: string;
+  costCenter: string | null;
+  postpaid: boolean;
+  needsApproval: boolean;
+  /** The Operations user booking for the employee, if any. */
+  bookedBy?: AuthUser;
+  fare: FareBreakdown;
+  pricingRuleId: string;
+  discountBp: number;
+  check: (tx: Tx, totalPaise: number) => Promise<void>;
 }
 
 const actorOf = (user: AuthUser) => ({
@@ -83,6 +106,7 @@ export class BookingsService {
     user: AuthUser,
     body: CreateBookingDto,
     idempotencyKey?: string,
+    corporate?: CorporateBooking,
   ): Promise<{
     booking: ReturnType<BookingsService['view']>;
     created: boolean;
@@ -125,6 +149,20 @@ export class BookingsService {
       );
     }
 
+    if (corporate && body.couponCodes?.length) {
+      throw new BadRequestException(
+        'Coupons cannot be used on company bookings',
+      );
+    }
+    const firstStatus: BookingStatus = !corporate
+      ? 'pending_payment'
+      : corporate.needsApproval
+        ? 'pending_approval'
+        : corporate.postpaid
+          ? 'confirmed'
+          : 'pending_payment';
+    const actor = corporate?.bookedBy ?? user;
+
     for (let attempt = 0; attempt < 5; attempt++) {
       try {
         const id = await this.db.transaction(async (tx) => {
@@ -142,18 +180,29 @@ export class BookingsService {
             body.couponCodes ?? [],
             true,
           );
-          const fare = applied.length
-            ? withDiscount(
-                option.fare,
-                applied.reduce((sum, c) => sum + c.discountPaise, 0),
-              )
-            : option.fare;
+          const fare = corporate
+            ? corporate.fare
+            : applied.length
+              ? withDiscount(
+                  option.fare,
+                  applied.reduce((sum, c) => sum + c.discountPaise, 0),
+                )
+              : option.fare;
+          if (corporate) await corporate.check(tx, fare.totalPaise);
           const snapshot: FareSnapshot = {
-            pricingRuleId: option.pricingRuleId,
+            pricingRuleId: corporate?.pricingRuleId ?? option.pricingRuleId,
             vehicleCategory: option.vehicleCategory,
             fare,
             quotedAt: quote.createdAt.toISOString(),
             ...(applied.length ? { coupons: applied } : {}),
+            ...(corporate
+              ? {
+                  corporate: {
+                    accountId: corporate.accountId,
+                    discountBp: corporate.discountBp,
+                  },
+                }
+              : {}),
           };
           const [booking] = await tx
             .insert(bookings)
@@ -181,13 +230,23 @@ export class BookingsService {
               fareSnapshot: snapshot,
               totalPaise: fare.totalPaise,
               idempotencyKey: idempotencyKey ?? null,
+              status: firstStatus,
+              corporateAccountId: corporate?.accountId ?? null,
+              postpaid: corporate?.postpaid ?? false,
+              costCenter: corporate?.costCenter ?? null,
+              bookedByUserId: corporate?.bookedBy?.id ?? null,
             })
             .returning({ id: bookings.id, reference: bookings.reference });
           await tx.insert(bookingStatusHistory).values({
             bookingId: booking.id,
-            toStatus: 'pending_payment',
-            actorUserId: user.id,
-            actorType: 'customer',
+            toStatus: firstStatus,
+            actorUserId: actor.id,
+            actorType: corporate?.bookedBy ? 'staff' : 'customer',
+            ...(firstStatus === 'confirmed'
+              ? { reason: 'Billed to the company account' }
+              : firstStatus === 'pending_approval'
+                ? { reason: 'Waiting for company approval' }
+                : {}),
           });
           await tx
             .update(quotes)
@@ -196,7 +255,7 @@ export class BookingsService {
           await recordAudit(tx, {
             action: 'bookings.create',
             module: 'bookings',
-            actor: actorOf(user),
+            actor: actorOf(actor),
             entityType: 'booking',
             entityId: booking.id,
             newValue: {
@@ -208,6 +267,14 @@ export class BookingsService {
                 code: c.code,
                 discountPaise: c.discountPaise,
               })),
+              ...(corporate
+                ? {
+                    corporateAccountId: corporate.accountId,
+                    postpaid: corporate.postpaid,
+                    costCenter: corporate.costCenter,
+                    status: firstStatus,
+                  }
+                : {}),
             },
           });
           await this.coupons.redeem(tx, booking.id, user.id, applied);
@@ -428,6 +495,20 @@ export class BookingsService {
     return this.getForStaff(reference);
   }
 
+  /** A company approver or Operations decline a booking waiting for approval. */
+  async decline(
+    reference: string,
+    actor: { type: ActorType; user: AuthUser; reason: string },
+  ) {
+    const refundId = await this.db.transaction(async (tx) => {
+      const booking = await this.lock(tx, reference);
+      if (booking.status !== 'pending_approval')
+        throw new ConflictException('This booking is not waiting for approval');
+      return this.cancel(tx, booking, 'none', actor);
+    });
+    if (refundId) await this.refunds.process(refundId);
+  }
+
   /**
    * After a successful payment, inside the payment's transaction: a booking
    * awaiting payment becomes `payment_confirmed`, then `confirmed` (system).
@@ -562,13 +643,14 @@ export class BookingsService {
       .orderBy(desc(payments.paidAt))
       .limit(1);
     const paidPaise = paid?.amountPaise ?? 0;
+    // Postpaid company bookings: the charge is on the fare, billed on the statement.
     const policy =
-      paid && mode !== 'none'
+      (paid || booking.postpaid) && mode !== 'none'
         ? await this.policies.findApplicable(booking.serviceTypeId, at, tx)
         : null;
     const charge = policy
       ? cancellationCharge(policy, {
-          totalPaise: paidPaise,
+          totalPaise: booking.postpaid ? booking.totalPaise : paidPaise,
           pickupAt: booking.pickupAt,
           cancelledAt: at,
           noShow: mode === 'no_show',
@@ -579,7 +661,7 @@ export class BookingsService {
       payment: paid ?? null,
       paidPaise,
       chargePaise,
-      refundPaise: paidPaise - chargePaise,
+      refundPaise: booking.postpaid ? 0 : paidPaise - chargePaise,
       chargePercent: charge?.chargePercent ?? 0,
       noShow: charge?.noShow ?? false,
       hoursBeforePickup:
@@ -637,7 +719,8 @@ export class BookingsService {
     await tx
       .update(bookings)
       .set({
-        cancellationChargePaise: terms.payment ? terms.chargePaise : null,
+        cancellationChargePaise:
+          terms.payment || booking.postpaid ? terms.chargePaise : null,
         cancellationPolicyId: terms.policyId,
       })
       .where(eq(bookings.id, booking.id));
@@ -781,6 +864,14 @@ export class BookingsService {
           ? null
           : toRupees(booking.cancellationChargePaise),
       cancelReason: booking.cancelReason,
+      corporate: booking.corporateAccountId
+        ? {
+            accountId: booking.corporateAccountId,
+            costCenter: booking.costCenter,
+            postpaid: booking.postpaid,
+            approvedAt: booking.approvedAt,
+          }
+        : null,
       createdAt: booking.createdAt,
     };
   }

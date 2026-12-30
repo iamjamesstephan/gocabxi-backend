@@ -130,6 +130,17 @@ export const PERMISSION_MODULES = {
     actions: ['view', 'create', 'approve', 'export'],
   },
   coupons: { label: 'coupons', actions: ['view', 'create', 'edit', 'delete'] },
+  corporate: {
+    label: 'corporate accounts',
+    actions: ['view', 'create', 'edit', 'delete', 'approve', 'configure'],
+    descriptions: {
+      create: 'Create corporate accounts and book for companies',
+      edit: 'Edit corporate accounts and their authorised users',
+      delete: 'Suspend corporate accounts',
+      approve: 'Approve or reject corporate bookings',
+      configure: 'Set credit terms and contract discounts',
+    },
+  },
   support: {
     label: 'support tickets',
     actions: ['view', 'create', 'edit', 'assign', 'export'],

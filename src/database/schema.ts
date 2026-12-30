@@ -448,6 +448,11 @@ export const pricingRules = pgTable(
     destinationCityId: uuid('destination_city_id').references(() => cities.id, {
       onDelete: 'restrict',
     }),
+    /** A company's contract rate (CORP-002); null = the public rate. */
+    corporateAccountId: uuid('corporate_account_id').references(
+      (): AnyPgColumn => corporateAccounts.id,
+      { onDelete: 'restrict' },
+    ),
     method: pricingMethod('method').notNull(),
 
     baseFarePaise: integer('base_fare_paise').notNull().default(0),
@@ -606,6 +611,7 @@ export type Quote = typeof quotes.$inferSelect;
 
 /** SRS §10.1 lifecycle, from the point a customer books (quotes come before). */
 export const bookingStatus = pgEnum('booking_status', [
+  'pending_approval',
   'pending_payment',
   'payment_confirmed',
   'confirmed',
@@ -672,6 +678,24 @@ export const bookings = pgTable(
     /** The policy that set the charge; no FK so the table can be declared later. */
     cancellationPolicyId: uuid('cancellation_policy_id'),
     /** Client-chosen key: a retried request returns the same booking. */
+    /** Billed to a company (SRS §26); null = the customer pays. */
+    corporateAccountId: uuid('corporate_account_id').references(
+      (): AnyPgColumn => corporateAccounts.id,
+      { onDelete: 'restrict' },
+    ),
+    /** Postpaid: no payment now; billed on the company's statement (CORP-003). */
+    postpaid: boolean('postpaid').notNull().default(false),
+    /** Department or cost center (CORP-004). */
+    costCenter: varchar('cost_center', { length: 100 }),
+    /** Who made the booking, when not the traveller (an Operations user). */
+    bookedByUserId: uuid('booked_by_user_id').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    /** Company approval (CORP-006). */
+    approvedByUserId: uuid('approved_by_user_id').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    approvedAt: timestamp('approved_at', { withTimezone: true }),
     idempotencyKey: varchar('idempotency_key', { length: 100 }),
     ...timestamps,
   },
@@ -1919,3 +1943,147 @@ export const tripLocations = pgTable(
     index('trip_locations_received_idx').on(t.receivedAt),
   ],
 );
+
+// ---------------------------------------------------------------------------
+// Corporate accounts (SRS §26, CORP-001 to CORP-006)
+// ---------------------------------------------------------------------------
+
+export const corporateAccounts = pgTable(
+  'corporate_accounts',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    /** Human-readable, e.g. `CRP-7KQ4M2`. */
+    code: varchar('code', { length: 20 }).notNull().unique(),
+    name: varchar('name', { length: 150 }).notNull(),
+    legalName: varchar('legal_name', { length: 200 }).notNull(),
+    gstin: varchar('gstin', { length: 15 }),
+    billingAddress: text('billing_address').notNull(),
+    /** For GST place of supply. */
+    billingState: varchar('billing_state', { length: 100 }).notNull(),
+    billingEmail: varchar('billing_email', { length: 255 }).notNull(),
+    contactName: varchar('contact_name', { length: 150 }).notNull(),
+    contactMobile: varchar('contact_mobile', { length: 20 }).notNull(),
+    /** `postpaid`: billed monthly on credit; `prepaid`: each booking is paid. */
+    paymentTerms: varchar('payment_terms', { length: 10 })
+      .notNull()
+      .default('prepaid'),
+    /** Most the company may owe at once (postpaid). */
+    creditLimitPaise: integer('credit_limit_paise').notNull().default(0),
+    /** Days to pay a statement. */
+    creditDays: integer('credit_days').notNull().default(30),
+    /** Contract discount off the fare before GST, in basis points (CORP-002). */
+    discountBp: integer('discount_bp').notNull().default(0),
+    /** Employees' bookings wait for a company approver (CORP-006). */
+    approvalRequired: boolean('approval_required').notNull().default(false),
+    /** The cost centers employees choose from; empty = free text. */
+    costCenters: jsonb('cost_centers').notNull().default([]),
+    costCenterRequired: boolean('cost_center_required')
+      .notNull()
+      .default(false),
+    /** active | suspended (no new bookings). */
+    status: varchar('status', { length: 10 }).notNull().default('active'),
+    notes: text('notes'),
+    createdBy: uuid('created_by').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    ...timestamps,
+  },
+  (t) => [
+    check(
+      'corporate_accounts_values',
+      sql`${t.creditLimitPaise} >= 0 and ${t.creditDays} between 0 and 180
+        and ${t.discountBp} between 0 and 10000
+        and ${t.paymentTerms} in ('prepaid', 'postpaid')
+        and ${t.status} in ('active', 'suspended')`,
+    ),
+  ],
+);
+
+/** The people who may book on a company account (CORP-001). */
+export const corporateMembers = pgTable(
+  'corporate_members',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    accountId: uuid('account_id')
+      .notNull()
+      .references(() => corporateAccounts.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    /** employee (books) | approver (also approves) | admin (also sees all bookings and statements). */
+    role: varchar('role', { length: 10 }).notNull().default('employee'),
+    employeeCode: varchar('employee_code', { length: 50 }),
+    defaultCostCenter: varchar('default_cost_center', { length: 100 }),
+    /** active | removed */
+    status: varchar('status', { length: 10 }).notNull().default('active'),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex('corporate_members_unique').on(t.accountId, t.userId),
+    index('corporate_members_user_idx').on(t.userId, t.status),
+  ],
+);
+
+/** The monthly bill for a postpaid company (CORP-005). */
+export const corporateStatements = pgTable(
+  'corporate_statements',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    /** `CST/2627/0001`. */
+    number: varchar('number', { length: 20 }).notNull().unique(),
+    accountId: uuid('account_id')
+      .notNull()
+      .references(() => corporateAccounts.id, { onDelete: 'restrict' }),
+    /** IST dates, inclusive. */
+    periodFrom: varchar('period_from', { length: 10 }).notNull(),
+    periodTo: varchar('period_to', { length: 10 }).notNull(),
+    issuedAt: timestamp('issued_at', { withTimezone: true }).notNull(),
+    dueAt: timestamp('due_at', { withTimezone: true }).notNull(),
+    totalPaise: integer('total_paise').notNull(),
+    paidPaise: integer('paid_paise').notNull().default(0),
+    /** issued | paid */
+    status: varchar('status', { length: 10 }).notNull().default('issued'),
+    /** `[{ paidOn, amountPaise, method, reference, recordedBy, recordedAt }]`. */
+    payments: jsonb('payments').notNull().default([]),
+    createdBy: uuid('created_by').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    ...timestamps,
+  },
+  (t) => [index('corporate_statements_account_idx').on(t.accountId, t.issuedAt)],
+);
+
+/** What a statement bills: trip invoices and cancellation charges. */
+export const corporateStatementItems = pgTable(
+  'corporate_statement_items',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    statementId: uuid('statement_id')
+      .notNull()
+      .references(() => corporateStatements.id, { onDelete: 'cascade' }),
+    bookingId: uuid('booking_id')
+      .notNull()
+      .references(() => bookings.id, { onDelete: 'restrict' }),
+    /** trip | cancellation */
+    kind: varchar('kind', { length: 15 }).notNull(),
+    invoiceId: uuid('invoice_id').references(() => invoices.id, {
+      onDelete: 'restrict',
+    }),
+    amountPaise: integer('amount_paise').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    // A booking is billed once.
+    uniqueIndex('corporate_statement_items_booking_unique').on(t.bookingId),
+  ],
+);
+
+export const statementCounters = pgTable('statement_counters', {
+  financialYear: varchar('financial_year', { length: 7 }).primaryKey(),
+  lastNumber: integer('last_number').notNull(),
+});
+
+export type CorporateAccount = typeof corporateAccounts.$inferSelect;
+export type CorporateMember = typeof corporateMembers.$inferSelect;

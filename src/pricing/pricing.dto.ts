@@ -83,6 +83,16 @@ export class CreatePricingRuleDto {
   @IsUUID()
   destinationCityId?: string | null;
 
+  @ApiPropertyOptional({
+    format: 'uuid',
+    nullable: true,
+    description:
+      "A company's contract rate (CORP-002); omit for the public rate",
+  })
+  @IsOptional()
+  @IsUUID()
+  corporateAccountId?: string | null;
+
   @ApiProperty({ enum: METHODS })
   @IsIn(METHODS)
   method!: (typeof METHODS)[number];

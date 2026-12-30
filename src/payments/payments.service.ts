@@ -106,6 +106,11 @@ export class PaymentsService {
     // Before the trip: the booked fare. After it: the balance of the final fare.
     let purpose: 'booking' | 'balance';
     let amountPaise: number;
+    if (booking.postpaid) {
+      throw new ConflictException(
+        'This booking is billed to the company account',
+      );
+    }
     if (booking.status === 'pending_payment') {
       if (booking.pickupAt <= new Date()) {
         throw new ConflictException('The pickup time has passed');

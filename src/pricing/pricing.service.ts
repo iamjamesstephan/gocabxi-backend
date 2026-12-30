@@ -53,6 +53,7 @@ export function pricingRuleView(rule: PricingRule, serviceType: string) {
     name: rule.name,
     serviceType,
     vehicleCategoryId: rule.vehicleCategoryId,
+    corporateAccountId: rule.corporateAccountId,
     cityId: rule.cityId,
     destinationCityId: rule.destinationCityId,
     method: rule.method,
@@ -137,6 +138,8 @@ export interface FareLookup {
   cityId?: string | null;
   destinationCityId?: string | null;
   at: Date;
+  /** A company's contract rate is preferred; otherwise the public rate. */
+  corporateAccountId?: string | null;
 }
 
 /** Messages for the table's CHECK constraints, answered as 400. */
@@ -188,6 +191,12 @@ export class PricingService {
           eq(pricingRules.serviceTypeId, lookup.serviceTypeId),
           eq(pricingRules.vehicleCategoryId, lookup.vehicleCategoryId),
           eq(pricingRules.isActive, true),
+          lookup.corporateAccountId
+            ? or(
+                isNull(pricingRules.corporateAccountId),
+                eq(pricingRules.corporateAccountId, lookup.corporateAccountId),
+              )
+            : isNull(pricingRules.corporateAccountId),
           lte(pricingRules.effectiveFrom, lookup.at),
           or(
             isNull(pricingRules.effectiveUntil),
@@ -208,6 +217,7 @@ export class PricingService {
         ),
       )
       .orderBy(
+        desc(sql`${pricingRules.corporateAccountId} is not null`),
         desc(sql`${pricingRules.destinationCityId} is not null`),
         desc(sql`${pricingRules.cityId} is not null`),
         desc(pricingRules.effectiveFrom),
@@ -248,6 +258,7 @@ export class PricingService {
     serviceType?: string;
     vehicleCategoryId?: string;
     cityId?: string;
+    corporateAccountId?: string;
   }): Promise<PricingRuleView[]> {
     const rows = await this.db
       .select({ rule: pricingRules, serviceType: serviceTypes.key })
@@ -262,6 +273,9 @@ export class PricingService {
             ? eq(pricingRules.vehicleCategoryId, filter.vehicleCategoryId)
             : undefined,
           filter.cityId ? eq(pricingRules.cityId, filter.cityId) : undefined,
+          filter.corporateAccountId
+            ? eq(pricingRules.corporateAccountId, filter.corporateAccountId)
+            : undefined,
         ),
       )
       .orderBy(
@@ -294,6 +308,7 @@ export class PricingService {
       vehicleCategoryId: body.vehicleCategoryId,
       cityId: body.cityId ?? null,
       destinationCityId: body.destinationCityId ?? null,
+      corporateAccountId: body.corporateAccountId ?? null,
       packageHours: body.packageHours ?? null,
       effectiveFrom: body.effectiveFrom
         ? new Date(body.effectiveFrom)
@@ -336,6 +351,8 @@ export class PricingService {
     };
     if (body.name !== undefined) set.name = body.name.trim();
     if (body.cityId !== undefined) set.cityId = body.cityId;
+    if (body.corporateAccountId !== undefined)
+      set.corporateAccountId = body.corporateAccountId;
     if (body.destinationCityId !== undefined) {
       set.destinationCityId = body.destinationCityId;
     }

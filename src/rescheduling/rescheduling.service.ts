@@ -68,6 +68,7 @@ interface FareSnapshot {
   pricingRuleId: string;
   fare: FareBreakdown;
   coupons?: AppliedCoupon[];
+  corporate?: { accountId: string; discountBp: number };
   [key: string]: unknown;
 }
 
@@ -551,13 +552,14 @@ export class ReschedulingService {
       cityId: booking.pickupCityId,
       destinationCityId: booking.dropCityId,
       at: pickupAt,
+      corporateAccountId: booking.corporateAccountId,
     });
     if (!rule) {
       throw new ConflictException(
         'This vehicle cannot be booked for that time',
       );
     }
-    const fare = calculateFare(
+    const priced = calculateFare(
       withDefaults(rule, await this.settings.pricingDefaults()),
       {
         distanceKm: booking.distanceKm,
@@ -566,6 +568,15 @@ export class ReschedulingService {
         hours: booking.hours ?? undefined,
       },
     );
+    // A company booking keeps its contract discount (CORP-002).
+    const contract = (booking.fareSnapshot as FareSnapshot).corporate;
+    const fare =
+      contract && contract.discountBp > 0
+        ? withDiscount(
+            priced,
+            Math.round((priced.subtotalPaise * contract.discountBp) / 10_000),
+          )
+        : priced;
     // The booking's coupons carry over, worked out on the new fare.
     const booked = (booking.fareSnapshot as FareSnapshot).coupons ?? [];
     if (booked.length === 0) {
@@ -600,8 +611,9 @@ export class ReschedulingService {
       },
       difference: toRupees(total - booking.totalPaise),
       refund: paid > total ? toRupees(paid - total) : 0,
+      // Postpaid company bookings: the new fare goes on the statement.
       amountDue:
-        booking.status === 'pending_payment'
+        booking.status === 'pending_payment' || booking.postpaid
           ? 0
           : toRupees(Math.max(0, total - paid)),
       rescheduleBy: plan.deadline,

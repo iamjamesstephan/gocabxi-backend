@@ -1,0 +1,2107 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "36b100ef-2918-477a-85da-8803e7540dee",
+  "prevIds": [
+    "1149b906-19c6-4b5e-acaf-a6772eff0182"
+  ],
+  "footprints": [
+    {
+      "statementType": "alter_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "booking_status"
+      ],
+      "writes": [
+        "s|enum|public.booking_status"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "corporate_accounts"
+      ],
+      "writes": [
+        "s|tbl|public.corporate_accounts",
+        "n|tbl|public.corporate_accounts",
+        "e|tbl|public.corporate_accounts",
+        "n|rel|public.corporate_accounts",
+        "n|type|public.corporate_accounts",
+        "n|rel|public.corporate_accounts_pkey",
+        "n|rel|public.corporate_accounts_code_key"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "corporate_members"
+      ],
+      "writes": [
+        "s|tbl|public.corporate_members",
+        "n|tbl|public.corporate_members",
+        "e|tbl|public.corporate_members",
+        "n|rel|public.corporate_members",
+        "n|type|public.corporate_members",
+        "n|rel|public.corporate_members_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "corporate_statement_items"
+      ],
+      "writes": [
+        "s|tbl|public.corporate_statement_items",
+        "n|tbl|public.corporate_statement_items",
+        "e|tbl|public.corporate_statement_items",
+        "n|rel|public.corporate_statement_items",
+        "n|type|public.corporate_statement_items",
+        "n|rel|public.corporate_statement_items_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "corporate_statements"
+      ],
+      "writes": [
+        "s|tbl|public.corporate_statements",
+        "n|tbl|public.corporate_statements",
+        "e|tbl|public.corporate_statements",
+        "n|rel|public.corporate_statements",
+        "n|type|public.corporate_statements",
+        "n|rel|public.corporate_statements_pkey",
+        "n|rel|public.corporate_statements_number_key"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "statement_counters"
+      ],
+      "writes": [
+        "s|tbl|public.statement_counters",
+        "n|tbl|public.statement_counters",
+        "e|tbl|public.statement_counters",
+        "n|rel|public.statement_counters",
+        "n|type|public.statement_counters",
+        "n|rel|public.statement_counters_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "bookings",
+        "corporate_account_id"
+      ],
+      "writes": [
+        "s|col|public.bookings.corporate_account_id",
+        "n|col|public.bookings.corporate_account_id",
+        "e|col|public.bookings.corporate_account_id"
+      ],
+      "reads": [
+        "n|tbl|public.bookings",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "bookings",
+        "postpaid"
+      ],
+      "writes": [
+        "s|col|public.bookings.postpaid",
+        "n|col|public.bookings.postpaid",
+        "e|col|public.bookings.postpaid"
+      ],
+      "reads": [
+        "n|tbl|public.bookings",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "bookings",
+        "cost_center"
+      ],
+      "writes": [
+        "s|col|public.bookings.cost_center",
+        "n|col|public.bookings.cost_center",
+        "e|col|public.bookings.cost_center"
+      ],
+      "reads": [
+        "n|tbl|public.bookings",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "bookings",
+        "booked_by_user_id"
+      ],
+      "writes": [
+        "s|col|public.bookings.booked_by_user_id",
+        "n|col|public.bookings.booked_by_user_id",
+        "e|col|public.bookings.booked_by_user_id"
+      ],
+      "reads": [
+        "n|tbl|public.bookings",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "bookings",
+        "approved_by_user_id"
+      ],
+      "writes": [
+        "s|col|public.bookings.approved_by_user_id",
+        "n|col|public.bookings.approved_by_user_id",
+        "e|col|public.bookings.approved_by_user_id"
+      ],
+      "reads": [
+        "n|tbl|public.bookings",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "bookings",
+        "approved_at"
+      ],
+      "writes": [
+        "s|col|public.bookings.approved_at",
+        "n|col|public.bookings.approved_at",
+        "e|col|public.bookings.approved_at"
+      ],
+      "reads": [
+        "n|tbl|public.bookings",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "pricing_rules",
+        "corporate_account_id"
+      ],
+      "writes": [
+        "s|col|public.pricing_rules.corporate_account_id",
+        "n|col|public.pricing_rules.corporate_account_id",
+        "e|col|public.pricing_rules.corporate_account_id"
+      ],
+      "reads": [
+        "n|tbl|public.pricing_rules",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "corporate_members",
+        "corporate_members_unique"
+      ],
+      "writes": [
+        "s|idx|public.corporate_members_unique",
+        "n|idx|public.corporate_members_unique",
+        "e|idx|public.corporate_members_unique",
+        "n|rel|public.corporate_members_unique"
+      ],
+      "reads": [
+        "n|tbl|public.corporate_members",
+        "n|sch|public",
+        "n|col|public.corporate_members.account_id",
+        "n|col|public.corporate_members.user_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "corporate_members",
+        "corporate_members_user_idx"
+      ],
+      "writes": [
+        "s|idx|public.corporate_members_user_idx",
+        "n|idx|public.corporate_members_user_idx",
+        "e|idx|public.corporate_members_user_idx",
+        "n|rel|public.corporate_members_user_idx"
+      ],
+      "reads": [
+        "n|tbl|public.corporate_members",
+        "n|sch|public",
+        "n|col|public.corporate_members.user_id",
+        "n|col|public.corporate_members.status"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "corporate_statement_items",
+        "corporate_statement_items_booking_unique"
+      ],
+      "writes": [
+        "s|idx|public.corporate_statement_items_booking_unique",
+        "n|idx|public.corporate_statement_items_booking_unique",
+        "e|idx|public.corporate_statement_items_booking_unique",
+        "n|rel|public.corporate_statement_items_booking_unique"
+      ],
+      "reads": [
+        "n|tbl|public.corporate_statement_items",
+        "n|sch|public",
+        "n|col|public.corporate_statement_items.booking_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "corporate_statements",
+        "corporate_statements_account_idx"
+      ],
+      "writes": [
+        "s|idx|public.corporate_statements_account_idx",
+        "n|idx|public.corporate_statements_account_idx",
+        "e|idx|public.corporate_statements_account_idx",
+        "n|rel|public.corporate_statements_account_idx"
+      ],
+      "reads": [
+        "n|tbl|public.corporate_statements",
+        "n|sch|public",
+        "n|col|public.corporate_statements.account_id",
+        "n|col|public.corporate_statements.issued_at"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "bookings"
+      ],
+      "writes": [
+        "s|fk|public.bookings.bookings_corporate_account_id_corporate_accounts_id_fkey",
+        "n|fk|public.bookings.bookings_corporate_account_id_corporate_accounts_id_fkey",
+        "e|fk|public.bookings.bookings_corporate_account_id_corporate_accounts_id_fkey",
+        "n|con|public.bookings.bookings_corporate_account_id_corporate_accounts_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.bookings",
+        "n|sch|public",
+        "n|tbl|public.corporate_accounts",
+        "n|sch|public",
+        "n|col|public.bookings.corporate_account_id",
+        "n|col|public.corporate_accounts.id",
+        "e|uniqueness|public.corporate_accounts.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "bookings"
+      ],
+      "writes": [
+        "s|fk|public.bookings.bookings_booked_by_user_id_users_id_fkey",
+        "n|fk|public.bookings.bookings_booked_by_user_id_users_id_fkey",
+        "e|fk|public.bookings.bookings_booked_by_user_id_users_id_fkey",
+        "n|con|public.bookings.bookings_booked_by_user_id_users_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.bookings",
+        "n|sch|public",
+        "n|tbl|public.users",
+        "n|sch|public",
+        "n|col|public.bookings.booked_by_user_id",
+        "n|col|public.users.id",
+        "e|uniqueness|public.users.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "bookings"
+      ],
+      "writes": [
+        "s|fk|public.bookings.bookings_approved_by_user_id_users_id_fkey",
+        "n|fk|public.bookings.bookings_approved_by_user_id_users_id_fkey",
+        "e|fk|public.bookings.bookings_approved_by_user_id_users_id_fkey",
+        "n|con|public.bookings.bookings_approved_by_user_id_users_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.bookings",
+        "n|sch|public",
+        "n|tbl|public.users",
+        "n|sch|public",
+        "n|col|public.bookings.approved_by_user_id",
+        "n|col|public.users.id",
+        "e|uniqueness|public.users.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "corporate_accounts"
+      ],
+      "writes": [
+        "s|fk|public.corporate_accounts.corporate_accounts_created_by_users_id_fkey",
+        "n|fk|public.corporate_accounts.corporate_accounts_created_by_users_id_fkey",
+        "e|fk|public.corporate_accounts.corporate_accounts_created_by_users_id_fkey",
+        "n|con|public.corporate_accounts.corporate_accounts_created_by_users_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.corporate_accounts",
+        "n|sch|public",
+        "n|tbl|public.users",
+        "n|sch|public",
+        "n|col|public.corporate_accounts.created_by",
+        "n|col|public.users.id",
+        "e|uniqueness|public.users.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "corporate_members"
+      ],
+      "writes": [
+        "s|fk|public.corporate_members.corporate_members_account_id_corporate_accounts_id_fkey",
+        "n|fk|public.corporate_members.corporate_members_account_id_corporate_accounts_id_fkey",
+        "e|fk|public.corporate_members.corporate_members_account_id_corporate_accounts_id_fkey",
+        "n|con|public.corporate_members.corporate_members_account_id_corporate_accounts_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.corporate_members",
+        "n|sch|public",
+        "n|tbl|public.corporate_accounts",
+        "n|sch|public",
+        "n|col|public.corporate_members.account_id",
+        "n|col|public.corporate_accounts.id",
+        "e|uniqueness|public.corporate_accounts.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "corporate_members"
+      ],
+      "writes": [
+        "s|fk|public.corporate_members.corporate_members_user_id_users_id_fkey",
+        "n|fk|public.corporate_members.corporate_members_user_id_users_id_fkey",
+        "e|fk|public.corporate_members.corporate_members_user_id_users_id_fkey",
+        "n|con|public.corporate_members.corporate_members_user_id_users_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.corporate_members",
+        "n|sch|public",
+        "n|tbl|public.users",
+        "n|sch|public",
+        "n|col|public.corporate_members.user_id",
+        "n|col|public.users.id",
+        "e|uniqueness|public.users.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "corporate_statement_items"
+      ],
+      "writes": [
+        "s|fk|public.corporate_statement_items.corporate_statement_items_HFDMQmOUuMA3_fkey",
+        "n|fk|public.corporate_statement_items.corporate_statement_items_HFDMQmOUuMA3_fkey",
+        "e|fk|public.corporate_statement_items.corporate_statement_items_HFDMQmOUuMA3_fkey",
+        "n|con|public.corporate_statement_items.corporate_statement_items_HFDMQmOUuMA3_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.corporate_statement_items",
+        "n|sch|public",
+        "n|tbl|public.corporate_statements",
+        "n|sch|public",
+        "n|col|public.corporate_statement_items.statement_id",
+        "n|col|public.corporate_statements.id",
+        "e|uniqueness|public.corporate_statements.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "corporate_statement_items"
+      ],
+      "writes": [
+        "s|fk|public.corporate_statement_items.corporate_statement_items_booking_id_bookings_id_fkey",
+        "n|fk|public.corporate_statement_items.corporate_statement_items_booking_id_bookings_id_fkey",
+        "e|fk|public.corporate_statement_items.corporate_statement_items_booking_id_bookings_id_fkey",
+        "n|con|public.corporate_statement_items.corporate_statement_items_booking_id_bookings_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.corporate_statement_items",
+        "n|sch|public",
+        "n|tbl|public.bookings",
+        "n|sch|public",
+        "n|col|public.corporate_statement_items.booking_id",
+        "n|col|public.bookings.id",
+        "e|uniqueness|public.bookings.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "corporate_statement_items"
+      ],
+      "writes": [
+        "s|fk|public.corporate_statement_items.corporate_statement_items_invoice_id_invoices_id_fkey",
+        "n|fk|public.corporate_statement_items.corporate_statement_items_invoice_id_invoices_id_fkey",
+        "e|fk|public.corporate_statement_items.corporate_statement_items_invoice_id_invoices_id_fkey",
+        "n|con|public.corporate_statement_items.corporate_statement_items_invoice_id_invoices_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.corporate_statement_items",
+        "n|sch|public",
+        "n|tbl|public.invoices",
+        "n|sch|public",
+        "n|col|public.corporate_statement_items.invoice_id",
+        "n|col|public.invoices.id",
+        "e|uniqueness|public.invoices.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "corporate_statements"
+      ],
+      "writes": [
+        "s|fk|public.corporate_statements.corporate_statements_account_id_corporate_accounts_id_fkey",
+        "n|fk|public.corporate_statements.corporate_statements_account_id_corporate_accounts_id_fkey",
+        "e|fk|public.corporate_statements.corporate_statements_account_id_corporate_accounts_id_fkey",
+        "n|con|public.corporate_statements.corporate_statements_account_id_corporate_accounts_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.corporate_statements",
+        "n|sch|public",
+        "n|tbl|public.corporate_accounts",
+        "n|sch|public",
+        "n|col|public.corporate_statements.account_id",
+        "n|col|public.corporate_accounts.id",
+        "e|uniqueness|public.corporate_accounts.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "corporate_statements"
+      ],
+      "writes": [
+        "s|fk|public.corporate_statements.corporate_statements_created_by_users_id_fkey",
+        "n|fk|public.corporate_statements.corporate_statements_created_by_users_id_fkey",
+        "e|fk|public.corporate_statements.corporate_statements_created_by_users_id_fkey",
+        "n|con|public.corporate_statements.corporate_statements_created_by_users_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.corporate_statements",
+        "n|sch|public",
+        "n|tbl|public.users",
+        "n|sch|public",
+        "n|col|public.corporate_statements.created_by",
+        "n|col|public.users.id",
+        "e|uniqueness|public.users.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "pricing_rules"
+      ],
+      "writes": [
+        "s|fk|public.pricing_rules.pricing_rules_corporate_account_id_corporate_accounts_id_fkey",
+        "n|fk|public.pricing_rules.pricing_rules_corporate_account_id_corporate_accounts_id_fkey",
+        "e|fk|public.pricing_rules.pricing_rules_corporate_account_id_corporate_accounts_id_fkey",
+        "n|con|public.pricing_rules.pricing_rules_corporate_account_id_corporate_accounts_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.pricing_rules",
+        "n|sch|public",
+        "n|tbl|public.corporate_accounts",
+        "n|sch|public",
+        "n|col|public.pricing_rules.corporate_account_id",
+        "n|col|public.corporate_accounts.id",
+        "e|uniqueness|public.corporate_accounts.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "corporate_accounts",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "corporate_members",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "corporate_statement_items",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "corporate_statements",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "statement_counters",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bookings",
+        "name": "corporate_account_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bookings",
+        "name": "postpaid",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "false",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bookings",
+        "name": "cost_center",
+        "type": "varchar(100)",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bookings",
+        "name": "booked_by_user_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bookings",
+        "name": "approved_by_user_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bookings",
+        "name": "approved_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corporate_accounts",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corporate_accounts",
+        "name": "code",
+        "type": "varchar(20)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corporate_accounts",
+        "name": "name",
+        "type": "varchar(150)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corporate_accounts",
+        "name": "legal_name",
+        "type": "varchar(200)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corporate_accounts",
+        "name": "gstin",
+        "type": "varchar(15)",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corporate_accounts",
+        "name": "billing_address",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corporate_accounts",
+        "name": "billing_state",
+        "type": "varchar(100)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corporate_accounts",
+        "name": "billing_email",
+        "type": "varchar(255)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corporate_accounts",
+        "name": "contact_name",
+        "type": "varchar(150)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corporate_accounts",
+        "name": "contact_mobile",
+        "type": "varchar(20)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corporate_accounts",
+        "name": "payment_terms",
+        "type": "varchar(10)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'prepaid'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corporate_accounts",
+        "name": "credit_limit_paise",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "0",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corporate_accounts",
+        "name": "credit_days",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "30",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corporate_accounts",
+        "name": "discount_bp",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "0",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corporate_accounts",
+        "name": "approval_required",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "false",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corporate_accounts",
+        "name": "cost_centers",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'[]'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corporate_accounts",
+        "name": "cost_center_required",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "false",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corporate_accounts",
+        "name": "status",
+        "type": "varchar(10)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'active'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corporate_accounts",
+        "name": "notes",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corporate_accounts",
+        "name": "created_by",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corporate_accounts",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corporate_accounts",
+        "name": "updated_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corporate_members",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corporate_members",
+        "name": "account_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corporate_members",
+        "name": "user_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corporate_members",
+        "name": "role",
+        "type": "varchar(10)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'employee'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corporate_members",
+        "name": "employee_code",
+        "type": "varchar(50)",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corporate_members",
+        "name": "default_cost_center",
+        "type": "varchar(100)",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corporate_members",
+        "name": "status",
+        "type": "varchar(10)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'active'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corporate_members",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corporate_members",
+        "name": "updated_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corporate_statement_items",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corporate_statement_items",
+        "name": "statement_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corporate_statement_items",
+        "name": "booking_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corporate_statement_items",
+        "name": "kind",
+        "type": "varchar(15)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corporate_statement_items",
+        "name": "invoice_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corporate_statement_items",
+        "name": "amount_paise",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corporate_statement_items",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corporate_statements",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corporate_statements",
+        "name": "number",
+        "type": "varchar(20)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corporate_statements",
+        "name": "account_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corporate_statements",
+        "name": "period_from",
+        "type": "varchar(10)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corporate_statements",
+        "name": "period_to",
+        "type": "varchar(10)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corporate_statements",
+        "name": "issued_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corporate_statements",
+        "name": "due_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corporate_statements",
+        "name": "total_paise",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corporate_statements",
+        "name": "paid_paise",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "0",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corporate_statements",
+        "name": "status",
+        "type": "varchar(10)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'issued'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corporate_statements",
+        "name": "payments",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'[]'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corporate_statements",
+        "name": "created_by",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corporate_statements",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corporate_statements",
+        "name": "updated_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "pricing_rules",
+        "name": "corporate_account_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "statement_counters",
+        "name": "financial_year",
+        "type": "varchar(7)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "statement_counters",
+        "name": "last_number",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corporate_members",
+        "name": "corporate_members_unique",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "account_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "user_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corporate_members",
+        "name": "corporate_members_user_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "user_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "status",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corporate_statement_items",
+        "name": "corporate_statement_items_booking_unique",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "booking_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corporate_statements",
+        "name": "corporate_statements_account_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "account_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "issued_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bookings",
+        "name": "bookings_corporate_account_id_corporate_accounts_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "corporate_account_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "corporate_accounts",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "RESTRICT",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bookings",
+        "name": "bookings_booked_by_user_id_users_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "booked_by_user_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "users",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bookings",
+        "name": "bookings_approved_by_user_id_users_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "approved_by_user_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "users",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corporate_accounts",
+        "name": "corporate_accounts_created_by_users_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "created_by"
+        ],
+        "schemaTo": "public",
+        "tableTo": "users",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corporate_members",
+        "name": "corporate_members_account_id_corporate_accounts_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "account_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "corporate_accounts",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corporate_members",
+        "name": "corporate_members_user_id_users_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "user_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "users",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "RESTRICT",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corporate_statement_items",
+        "name": "corporate_statement_items_HFDMQmOUuMA3_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "statement_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "corporate_statements",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corporate_statement_items",
+        "name": "corporate_statement_items_booking_id_bookings_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "booking_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "bookings",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "RESTRICT",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corporate_statement_items",
+        "name": "corporate_statement_items_invoice_id_invoices_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "invoice_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "invoices",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "RESTRICT",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corporate_statements",
+        "name": "corporate_statements_account_id_corporate_accounts_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "account_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "corporate_accounts",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "RESTRICT",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corporate_statements",
+        "name": "corporate_statements_created_by_users_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "created_by"
+        ],
+        "schemaTo": "public",
+        "tableTo": "users",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "pricing_rules",
+        "name": "pricing_rules_corporate_account_id_corporate_accounts_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "corporate_account_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "corporate_accounts",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "RESTRICT",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corporate_accounts",
+        "name": "corporate_accounts_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corporate_members",
+        "name": "corporate_members_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corporate_statement_items",
+        "name": "corporate_statement_items_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corporate_statements",
+        "name": "corporate_statements_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "statement_counters",
+        "name": "statement_counters_pkey",
+        "columns": [
+          "financial_year"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corporate_accounts",
+        "name": "corporate_accounts_code_key",
+        "nameExplicit": false,
+        "columns": [
+          "code"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corporate_statements",
+        "name": "corporate_statements_number_key",
+        "nameExplicit": false,
+        "columns": [
+          "number"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "corporate_accounts",
+        "name": "corporate_accounts_values",
+        "value": "\"credit_limit_paise\" >= 0 and \"credit_days\" between 0 and 180\n        and \"discount_bp\" between 0 and 10000\n        and \"payment_terms\" in ('prepaid', 'postpaid')\n        and \"status\" in ('active', 'suspended')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "enums\u0000[\"public\",\"booking_status\"]",
+      "set": {
+        "values": [
+          "pending_approval",
+          "pending_payment",
+          "payment_confirmed",
+          "confirmed",
+          "vendor_offered",
+          "vendor_accepted",
+          "driver_assigned",
+          "driver_reached",
+          "trip_started",
+          "trip_completed",
+          "invoice_generated",
+          "settled",
+          "cancelled"
+        ]
+      }
+    }
+  ]
+}
