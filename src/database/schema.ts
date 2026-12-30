@@ -2409,3 +2409,147 @@ export const cmsSeo = pgTable('cms_seo', {
   seo: jsonb('seo').notNull(),
   ...timestamps,
 });
+
+// ---------------------------------------------------------------------------
+// Website forms: careers, contact enquiries, vendor applications
+// ---------------------------------------------------------------------------
+
+/** Job openings on the Careers page. */
+export const jobs = pgTable('jobs', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  slug: varchar('slug', { length: 120 }).notNull().unique(),
+  title: varchar('title', { length: 150 }).notNull(),
+  department: varchar('department', { length: 80 }).notNull(),
+  location: varchar('location', { length: 120 }).notNull(),
+  /** full_time | part_time | contract | internship */
+  employmentType: varchar('employment_type', { length: 20 }).notNull(),
+  experience: varchar('experience', { length: 80 }),
+  /** Sanitised HTML. */
+  description: text('description').notNull().default(''),
+  responsibilities: text('responsibilities').notNull().default(''),
+  requirements: text('requirements').notNull().default(''),
+  qualifications: text('qualifications').notNull().default(''),
+  skills: text('skills')
+    .array()
+    .notNull()
+    .default(sql`'{}'::text[]`),
+  salaryRange: varchar('salary_range', { length: 80 }),
+  /** Last day to apply (IST). */
+  deadline: date('deadline'),
+  /** draft | open | closed */
+  status: varchar('status', { length: 10 }).notNull().default('draft'),
+  /** An outside application page instead of the form. */
+  applyUrl: varchar('apply_url', { length: 500 }),
+  publishedAt: timestamp('published_at', { withTimezone: true }),
+  ...timestamps,
+});
+
+/** A file sent with a form, in private storage. */
+export interface FormFile {
+  /** e.g. resume, attachment, gst_certificate */
+  field: string;
+  key: string;
+  contentType: string;
+  sizeBytes: number;
+}
+
+export const jobApplications = pgTable(
+  'job_applications',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    reference: varchar('reference', { length: 20 }).notNull().unique(),
+    /** Null: a general application. */
+    jobId: uuid('job_id').references(() => jobs.id, { onDelete: 'restrict' }),
+    fullName: varchar('full_name', { length: 150 }).notNull(),
+    email: varchar('email', { length: 255 }).notNull(),
+    mobile: varchar('mobile', { length: 20 }).notNull(),
+    experience: varchar('experience', { length: 80 }).notNull(),
+    currentLocation: varchar('current_location', { length: 120 }).notNull(),
+    coverLetter: text('cover_letter'),
+    linkedinUrl: varchar('linkedin_url', { length: 300 }),
+    portfolioUrl: varchar('portfolio_url', { length: 300 }),
+    resume: jsonb('resume').notNull(),
+    /** new | reviewing | shortlisted | rejected | hired */
+    status: varchar('status', { length: 12 }).notNull().default('new'),
+    notes: text('notes'),
+    consentAt: timestamp('consent_at', { withTimezone: true }).notNull(),
+    ipAddress: varchar('ip_address', { length: 64 }),
+    ...timestamps,
+  },
+  (t) => [
+    index('job_applications_job_idx').on(t.jobId, t.createdAt),
+    index('job_applications_status_idx').on(t.status, t.createdAt),
+  ],
+);
+
+/** Contact Us form submissions. */
+export const enquiries = pgTable(
+  'enquiries',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    reference: varchar('reference', { length: 20 }).notNull().unique(),
+    /** booking_support | cancellation | refund | payment | feedback | corporate | vendor | careers | general | other */
+    type: varchar('type', { length: 20 }).notNull(),
+    fullName: varchar('full_name', { length: 150 }).notNull(),
+    mobile: varchar('mobile', { length: 20 }).notNull(),
+    email: varchar('email', { length: 255 }).notNull(),
+    bookingReference: varchar('booking_reference', { length: 20 }),
+    subject: varchar('subject', { length: 200 }).notNull(),
+    message: text('message').notNull(),
+    attachment: jsonb('attachment'),
+    /** new | in_progress | resolved | spam */
+    status: varchar('status', { length: 12 }).notNull().default('new'),
+    notes: text('notes'),
+    handledBy: uuid('handled_by').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    resolvedAt: timestamp('resolved_at', { withTimezone: true }),
+    consentAt: timestamp('consent_at', { withTimezone: true }).notNull(),
+    ipAddress: varchar('ip_address', { length: 64 }),
+    ...timestamps,
+  },
+  (t) => [index('enquiries_status_idx').on(t.status, t.createdAt)],
+);
+
+/** "Apply as a vendor" submissions: reviewed by staff, not a vendor account yet. */
+export const vendorApplications = pgTable(
+  'vendor_applications',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    reference: varchar('reference', { length: 20 }).notNull().unique(),
+    companyName: varchar('company_name', { length: 200 }).notNull(),
+    contactPerson: varchar('contact_person', { length: 150 }).notNull(),
+    mobile: varchar('mobile', { length: 20 }).notNull(),
+    email: varchar('email', { length: 255 }).notNull(),
+    businessType: varchar('business_type', { length: 40 }).notNull(),
+    address: text('address').notNull(),
+    city: varchar('city', { length: 100 }).notNull(),
+    state: varchar('state', { length: 100 }).notNull(),
+    pincode: varchar('pincode', { length: 6 }).notNull(),
+    website: varchar('website', { length: 300 }),
+    /** Years in operation, fleet size, drivers, cities, routes, categories, services. */
+    business: jsonb('business').notNull(),
+    /** `[{ category, count, makeModel, year, fuelType, seatingCapacity }]` */
+    fleet: jsonb('fleet').notNull().default([]),
+    documents: jsonb('documents').notNull().default([]),
+    /** About the business, why join, operations, comments. */
+    about: jsonb('about').notNull().default({}),
+    /** new | contacted | converted | rejected */
+    status: varchar('status', { length: 12 }).notNull().default('new'),
+    notes: text('notes'),
+    /** The vendor account made from it, once converted. */
+    vendorId: uuid('vendor_id').references(() => vendors.id, {
+      onDelete: 'set null',
+    }),
+    handledBy: uuid('handled_by').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    consentAt: timestamp('consent_at', { withTimezone: true }).notNull(),
+    ipAddress: varchar('ip_address', { length: 64 }),
+    ...timestamps,
+  },
+  (t) => [
+    index('vendor_applications_status_idx').on(t.status, t.createdAt),
+    index('vendor_applications_mobile_idx').on(t.mobile),
+  ],
+);

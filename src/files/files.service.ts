@@ -10,11 +10,12 @@ import {
 import { detectContentType, StorageDisk } from '@nestjs/storage';
 import { isConfigured } from './storage.config.js';
 
-export type FileKind = 'photo' | 'document';
+export type FileKind = 'photo' | 'document' | 'resume';
 
 /** Checked from the file's bytes, never the name or the type the app claims. */
 const TYPES: Record<FileKind, Record<string, string>> = {
   photo: { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp' },
+  resume: { 'application/pdf': '.pdf' },
   document: {
     'image/jpeg': '.jpg',
     'image/png': '.png',
@@ -25,7 +26,11 @@ const TYPES: Record<FileKind, Record<string, string>> = {
 export const MAX_FILE_BYTES = 5 * 1024 * 1024;
 
 /** Photo links last an hour (shown in lists); document links five minutes. */
-const LINK_MINUTES: Record<FileKind, number> = { photo: 60, document: 5 };
+const LINK_MINUTES: Record<FileKind, number> = {
+  photo: 60,
+  document: 5,
+  resume: 5,
+};
 
 export interface StoredFile {
   key: string;
@@ -61,7 +66,9 @@ export class FilesService {
       throw new UnsupportedMediaTypeException(
         kind === 'photo'
           ? 'Photos must be JPEG, PNG or WebP'
-          : 'Documents must be PDF, JPEG, PNG or WebP',
+          : kind === 'resume'
+            ? 'Resumes must be PDF'
+            : 'Documents must be PDF, JPEG, PNG or WebP',
       );
     }
     const key = `${prefix}/${randomUUID()}${extension}`;

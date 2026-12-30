@@ -155,6 +155,14 @@ export const PERMISSION_MODULES = {
   },
   reports: { label: 'reports', actions: ['view', 'export'] },
   cms: { label: 'CMS content', actions: ['view', 'create', 'edit', 'delete'] },
+  careers: {
+    label: 'careers',
+    actions: ['view', 'create', 'edit', 'delete'],
+    descriptions: {
+      view: 'View job openings and applications (with resumes)',
+      edit: 'Edit job openings and review applications',
+    },
+  },
   users: {
     label: 'users',
     actions: ['view', 'create', 'edit', 'delete'],

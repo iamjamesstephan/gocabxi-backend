@@ -45,6 +45,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<
       'notifications',
       'reports',
       'cms',
+      'careers',
       'master_data',
     ),
     'users.view',

@@ -122,6 +122,11 @@ export function validateEnv(env: Env): Env {
       'TEST_CHECKOUT_ENABLED is on in production. Turn it off when done testing.',
     );
   }
+  if (production && !has('TURNSTILE_SECRET_KEY')) {
+    logger.warn(
+      'TURNSTILE_SECRET_KEY is not set: website forms rely on rate limits and the honeypot only.',
+    );
+  }
   if (production && !has('R2_ACCOUNT_ID')) {
     logger.warn('R2 is not set: photo and document uploads are unavailable.');
   }

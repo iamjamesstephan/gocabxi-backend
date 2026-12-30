@@ -13,6 +13,8 @@ export const Limits = {
   booking: () => perMinute(10),
   /** Starting or verifying a payment. */
   payment: () => perMinute(20),
+  /** Public website forms (careers, contact, vendor enquiry). */
+  form: () => perMinute(5),
   /** Razorpay's webhook and health checks: never limited. */
   none: () => SkipThrottle(),
 };

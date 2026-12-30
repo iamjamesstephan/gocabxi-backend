@@ -473,6 +473,32 @@ published content, with no sign-in, under `/api/v1/content` (cached 60 s).
 - **Editor HTML is cleaned when saved**: formatting, links, tables, images and YouTube or Vimeo embeds stay;
   scripts, styles, event handlers and `javascript:` links are removed.
 
+### Website forms
+
+The website posts these without sign-in, as `multipart/form-data` (or JSON when there's no file). Each answers
+`201 { reference, message }`. `GET /api/v1/forms/options` gives the dropdown choices and whether Turnstile is on.
+
+- **Careers**: `GET /api/v1/careers/jobs` and `/careers/jobs/{slug}` list open jobs (status `open` and not past
+  the deadline). `POST /api/v1/forms/careers` with `resume` (PDF, max 5 MB) and `jobSlug` (leave it out for a
+  general application). Admin manages jobs at `/api/v1/admin/careers/jobs` and reviews applications at
+  `/admin/careers/applications` (`careers.*`; new → reviewing → shortlisted → rejected or hired).
+- **Contact Us**: `POST /api/v1/forms/contact`, with an optional `attachment`. Booking support, cancellation,
+  refund and payment enquiries need `bookingReference`. Support reviews them at `/api/v1/admin/enquiries`
+  (`support.view/edit`).
+- **Vendor enquiry**: `POST /api/v1/forms/vendor` with the business, service and fleet details (`fleet` as a
+  JSON array, as text in multipart) and optional documents (`business_registration`, `gst_certificate`, `pan`,
+  `owner_id`, `other`). Reviewed at `/api/v1/admin/vendor-applications` (`vendors.view/edit`). Making the vendor
+  account stays a separate step; link it with `vendorId` when marking the application converted.
+- **Files** are private: staff get 5-minute links (`.../resume`, `.../attachment`, `.../documents/{index}`), and
+  each opening is audited.
+- **Spam protection**:
+  - 5 submissions a minute per IP, and 5 a day per email for each form.
+  - A hidden `faxNumber` field (the honeypot): the website hides it with CSS, and forms that fill it are
+    answered normally but not stored.
+  - Cloudflare Turnstile when `TURNSTILE_SECRET_KEY` is set: then each form needs `turnstileToken` from the
+    widget.
+  - `consent: true` is required.
+
 ### Documents and photos
 
 Files live in one **private** Cloudflare R2 bucket (`R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`,
