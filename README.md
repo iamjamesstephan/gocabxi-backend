@@ -439,6 +439,27 @@ Also `GET /api/v1/admin/settlements`, `/admin/settlements/{ref}`, `/admin/vendor
 (account number masked). Money is moved outside the system (bank transfer); RazorpayX payouts can come
 later.
 
+### Live tracking
+
+SRS OBJ-006, CUS-APP-005, VEN-009.
+
+- **Driver app:** `POST /api/v1/driver/trips/{ref}/location` `{ points: [{ latitude, longitude, accuracy?,
+  speed?, heading?, recordedAt? }] }` every 10–30 seconds, from *en route* until the trip is completed.
+  Up to 100 points per call, so the app can send what it kept while offline. Points older than a day
+  are skipped; before setting off or after the trip the call is refused.
+- **Customers:** `GET /api/v1/bookings/{ref}/tracking` shows the driver and car once assigned (nothing
+  before), and while the car is coming or on the trip its position, an ETA to the pickup or the drop
+  (straight line × 1.3 at 30 km/h; the apps can use Google Maps for a road ETA) and `stale` when there
+  has been no signal for 5 minutes. The position is never shown after the trip.
+- **Operations:** `GET /api/v1/admin/tracking/live` lists every trip under way with its last position;
+  `noSignal` counts the cars with no recent fix. `GET /api/v1/admin/bookings/{ref}/tracking` gives a
+  trip's full path, also after it ends, with the GPS distance next to what the driver reported, for
+  fare disputes.
+- **Vendors:** the same for their own trips under `/api/v1/vendor/tracking/live` and
+  `/api/v1/vendor/bookings/{ref}/tracking`.
+- **Privacy:** GPS points are deleted after 90 days (an hourly clean-up; `TRACKING_SWEEP_ENABLED=false`
+  turns it off).
+
 ### Coupons and promotions
 
 SRS §25 (MKT-001 to MKT-007).

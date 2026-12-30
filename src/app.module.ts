@@ -23,6 +23,7 @@ import { DispatchModule } from './dispatch/dispatch.module.js';
 import { TripsModule } from './trips/trips.module.js';
 import { BillingModule } from './billing/billing.module.js';
 import { RateLimitModule } from './security/rate-limit.module.js';
+import { TrackingModule } from './tracking/tracking.module.js';
 import { CouponsModule } from './coupons/coupons.module.js';
 import { RatingsModule } from './ratings/ratings.module.js';
 import { ReschedulingModule } from './rescheduling/rescheduling.module.js';
@@ -60,6 +61,7 @@ import { SettlementsModule } from './settlements/settlements.module.js';
     ReschedulingModule,
     RatingsModule,
     CouponsModule,
+    TrackingModule,
     PaymentsModule,
   ],
   controllers: [HealthController],

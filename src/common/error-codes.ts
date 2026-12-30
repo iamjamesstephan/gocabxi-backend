@@ -38,9 +38,12 @@ export const ERROR_CODES: Readonly<Record<string, string>> = {
   'Invalid or expired code': 'OTP_INVALID',
   'Invalid signature': 'INVALID_SIGNATURE',
   'Invoice not found': 'INVOICE_NOT_FOUND',
+  'Location is shared only on the way to the pickup and during the trip':
+    'TRACKING_NOT_ACTIVE',
   'No account with that mobile': 'ACCOUNT_NOT_FOUND',
   'No invoice yet for this booking': 'INVOICE_NOT_ISSUED',
   'No pricing rule applies to this trip': 'NO_PRICING_RULE',
+  'Not available for this account': 'VENDOR_ONLY',
   'Nothing is due on this booking': 'NOTHING_DUE',
   'Nothing to change': 'NOTHING_TO_CHANGE',
   'Nothing to settle for this vendor': 'NOTHING_TO_SETTLE',
@@ -108,6 +111,8 @@ export const ERROR_CODES: Readonly<Record<string, string>> = {
   'This booking has no trip': 'TRIP_NOT_FOUND',
   'This booking is not awaiting payment': 'BOOKING_NOT_AWAITING_PAYMENT',
   'This coupon is archived': 'COUPON_ARCHIVED',
+  'This is for GoCabxi staff': 'STAFF_ONLY',
+  'This is for vendor accounts': 'VENDOR_ONLY',
   'This quote has already been booked': 'QUOTE_ALREADY_BOOKED',
   'This quote has expired. Get a new quote.': 'QUOTE_EXPIRED',
   'This rating is already hidden': 'RATING_ALREADY_HIDDEN',
@@ -182,6 +187,7 @@ export const ERROR_CODES: Readonly<Record<string, string>> = {
   'pickup.cityId is required': 'PICKUP_CITY_REQUIRED',
   'pickupAt must be a date and time, e.g. 2026-12-31T07:00:00+05:30':
     'INVALID_PICKUP_TIME',
+  'recordedAt is in the future': 'LOCATION_IN_FUTURE',
   'registrationNumber must be like TN 01 AB 1234 or 22 BH 1234 AA':
     'INVALID_REGISTRATION_NUMBER',
   'resolutionMinutes cannot be less than responseMinutes': 'SLA_INVALID',
@@ -452,6 +458,11 @@ export const ERROR_CODE_PATTERNS: readonly (readonly [
   ],
   ['${code} is not active yet', /^.+ is not active yet$/, 'COUPON_NOT_STARTED'],
   ['Role "${key}" not found', /^Role ".+" not found$/, 'ROLE_NOT_FOUND'],
+  [
+    'Send 1 to ${MAX_POINTS} points',
+    /^Send 1 to .+ points$/,
+    'TOO_MANY_POINTS',
+  ],
   [
     "Cannot assign: ${problems.join('; ')}",
     /^Cannot assign: .+$/,

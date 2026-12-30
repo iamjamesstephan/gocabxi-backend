@@ -1358,6 +1358,12 @@ export const trips = pgTable(
     completionNotes: text('completion_notes'),
     /** An open exception (breakdown, delay…) waiting for Operations. */
     hasOpenException: boolean('has_open_exception').notNull().default(false),
+    /** The driver's latest GPS fix (live tracking). */
+    lastLatitude: doublePrecision('last_latitude'),
+    lastLongitude: doublePrecision('last_longitude'),
+    lastHeading: doublePrecision('last_heading'),
+    lastSpeedKmh: doublePrecision('last_speed_kmh'),
+    lastLocationAt: timestamp('last_location_at', { withTimezone: true }),
     ...timestamps,
   },
   (t) => [
@@ -1879,3 +1885,37 @@ export const couponRedemptions = pgTable(
 );
 
 export type Coupon = typeof coupons.$inferSelect;
+
+// ---------------------------------------------------------------------------
+// Live tracking (SRS OBJ-006, CUS-APP-005, VEN-009)
+// ---------------------------------------------------------------------------
+
+/**
+ * GPS points the driver app sends from setting off until the trip ends.
+ * Kept for a limited time (privacy), then deleted.
+ */
+export const tripLocations = pgTable(
+  'trip_locations',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tripId: uuid('trip_id')
+      .notNull()
+      .references(() => trips.id, { onDelete: 'cascade' }),
+    /** en_route | arrived | started: the trip stage when recorded. */
+    stage: varchar('stage', { length: 20 }).notNull(),
+    latitude: doublePrecision('latitude').notNull(),
+    longitude: doublePrecision('longitude').notNull(),
+    accuracyM: doublePrecision('accuracy_m'),
+    speedKmh: doublePrecision('speed_kmh'),
+    heading: doublePrecision('heading'),
+    /** When the phone took the fix (it may send late, in a batch). */
+    recordedAt: timestamp('recorded_at', { withTimezone: true }).notNull(),
+    receivedAt: timestamp('received_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    index('trip_locations_trip_idx').on(t.tripId, t.recordedAt),
+    index('trip_locations_received_idx').on(t.receivedAt),
+  ],
+);
