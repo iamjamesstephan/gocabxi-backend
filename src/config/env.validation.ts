@@ -63,6 +63,20 @@ export function validateEnv(env: Env): Env {
   ) {
     problems.push('TEST_CHECKOUT_ENABLED cannot be on with live Razorpay keys');
   }
+  const R2 = [
+    'R2_ACCOUNT_ID',
+    'R2_ACCESS_KEY_ID',
+    'R2_SECRET_ACCESS_KEY',
+    'R2_BUCKET',
+  ];
+  if (R2.some(has) && !R2.every(has)) {
+    problems.push(`Set all of ${R2.join(', ')}, or none`);
+  }
+  if (has('R2_ACCOUNT_ID') && !/^[0-9a-f]{32}$/.test(str('R2_ACCOUNT_ID'))) {
+    problems.push(
+      'R2_ACCOUNT_ID must be the 32-character account ID from the R2 endpoint',
+    );
+  }
   if (has('SMS_API_KEY') && str('SMS_PROVIDER') !== 'log') {
     for (const k of ['SMS_SENDER_ID', 'SMS_ENTITY_ID', 'SMS_OTP_TEMPLATE_ID']) {
       if (!has(k)) problems.push(`${k} is required with SMS_API_KEY`);
@@ -107,6 +121,9 @@ export function validateEnv(env: Env): Env {
     logger.warn(
       'TEST_CHECKOUT_ENABLED is on in production. Turn it off when done testing.',
     );
+  }
+  if (production && !has('R2_ACCOUNT_ID')) {
+    logger.warn('R2 is not set: photo and document uploads are unavailable.');
   }
   if (production && !has('RAZORPAY_KEY_ID')) {
     logger.warn('RAZORPAY_KEY_ID is not set: online payment is unavailable.');

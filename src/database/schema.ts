@@ -137,6 +137,8 @@ export const users = pgTable(
     status: userStatus('status').notNull().default('active'),
     /** Internal staff only (Super Admin UI §24). */
     department: varchar('department', { length: 100 }),
+    /** Profile photo in file storage (private; shown through signed links). */
+    photoKey: varchar('photo_key', { length: 200 }),
     mobileVerifiedAt: timestamp('mobile_verified_at', { withTimezone: true }),
     emailVerifiedAt: timestamp('email_verified_at', { withTimezone: true }),
     lastLoginAt: timestamp('last_login_at', { withTimezone: true }),
@@ -1174,6 +1176,8 @@ export const vehicles = pgTable(
     pucExpiry: date('puc_expiry'),
     status: fleetStatus('status').notNull().default('pending'),
     statusReason: text('status_reason'),
+    /** Vehicle photo in file storage. */
+    photoKey: varchar('photo_key', { length: 200 }),
     /** Taken off the road temporarily by the vendor (FLT-004). */
     inMaintenance: boolean('in_maintenance').notNull().default(false),
     verifiedAt: timestamp('verified_at', { withTimezone: true }),
@@ -2158,3 +2162,64 @@ export const creditNoteCounters = pgTable('credit_note_counters', {
 });
 
 export type CreditNote = typeof creditNotes.$inferSelect;
+
+// ---------------------------------------------------------------------------
+// Documents (VEN-ONB-003, DRV-MGT-004, FLT-002)
+// ---------------------------------------------------------------------------
+
+/**
+ * A verification document of a vendor, driver or vehicle: its details, one or
+ * two files (front and back) in private storage, and GoCabxi's verification.
+ * A newly verified document replaces the earlier verified one of its type.
+ */
+export const documents = pgTable(
+  'documents',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    /** vendor | driver | vehicle */
+    ownerType: varchar('owner_type', { length: 10 }).notNull(),
+    /** Always set: whose documents these are, for the vendor's own view. */
+    vendorId: uuid('vendor_id')
+      .notNull()
+      .references(() => vendors.id, { onDelete: 'restrict' }),
+    driverId: uuid('driver_id').references(() => drivers.id, {
+      onDelete: 'restrict',
+    }),
+    vehicleId: uuid('vehicle_id').references(() => vehicles.id, {
+      onDelete: 'restrict',
+    }),
+    /** e.g. `driving_licence`, `rc`, `gst_certificate` (see document-types.ts). */
+    type: varchar('type', { length: 40 }).notNull(),
+    documentNumber: varchar('document_number', { length: 60 }),
+    issueDate: date('issue_date'),
+    expiryDate: date('expiry_date'),
+    /** `[{ side: front|back, key, contentType, sizeBytes }]` */
+    files: jsonb('files').notNull(),
+    /** pending | verified | rejected | replaced */
+    status: varchar('status', { length: 10 }).notNull().default('pending'),
+    rejectionReason: text('rejection_reason'),
+    verifiedBy: uuid('verified_by').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    verifiedAt: timestamp('verified_at', { withTimezone: true }),
+    uploadedBy: uuid('uploaded_by').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    ...timestamps,
+  },
+  (t) => [
+    index('documents_vendor_idx').on(t.vendorId, t.ownerType),
+    index('documents_driver_idx').on(t.driverId),
+    index('documents_vehicle_idx').on(t.vehicleId),
+    index('documents_status_idx').on(t.status, t.createdAt),
+    index('documents_expiry_idx').on(t.expiryDate),
+    check(
+      'documents_owner',
+      sql`(${t.ownerType} = 'vendor' and ${t.driverId} is null and ${t.vehicleId} is null)
+        or (${t.ownerType} = 'driver' and ${t.driverId} is not null and ${t.vehicleId} is null)
+        or (${t.ownerType} = 'vehicle' and ${t.vehicleId} is not null and ${t.driverId} is null)`,
+    ),
+  ],
+);
+
+export type DocumentRow = typeof documents.$inferSelect;

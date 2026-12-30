@@ -15,7 +15,9 @@ export function setupApp(app: INestApplication): void {
   app.use(
     helmet({ contentSecurityPolicy: false, crossOriginEmbedderPolicy: false }),
   );
-  app.enableCors();
+  // Browsers hide response headers unless listed: Retry-After tells the apps
+  // how long to wait after a 429 (OTP, sign-in, quotes).
+  app.enableCors({ exposedHeaders: ['Retry-After'] });
   app.useGlobalPipes(new ValidationPipe({ whitelist: true }));
   // Adds a stable `code` to every error response.
   app.useGlobalFilters(new ApiExceptionFilter());

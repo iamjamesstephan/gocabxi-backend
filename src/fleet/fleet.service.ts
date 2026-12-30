@@ -29,6 +29,7 @@ import {
 } from '../database/schema.js';
 import { istDate } from '../quotes/trip-days.js';
 import { normalizeEmail, normalizeMobile } from '../users/contact.js';
+import { FilesService } from '../files/files.service.js';
 import { VendorsService } from '../vendors/vendors.service.js';
 import {
   canFleetTransition,
@@ -86,6 +87,7 @@ export class FleetService {
     @InjectDrizzle() private readonly db: Database,
     private readonly vendorsService: VendorsService,
     private readonly userPermissions: UserPermissionsService,
+    private readonly files: FilesService,
   ) {}
 
   // --- Drivers: vendor portal ---------------------------------------------------
@@ -824,11 +826,26 @@ export class FleetService {
       'driver',
       rows.map((r) => r.id),
     );
+    // The driver's photo is their account photo.
+    const photos = new Map<string, string | null>();
+    if (rows.length > 0) {
+      const keys = await this.db
+        .select({ id: users.id, key: users.photoKey })
+        .from(users)
+        .where(
+          inArray(
+            users.id,
+            rows.map((r) => r.userId),
+          ),
+        );
+      for (const k of keys) photos.set(k.id, await this.files.photoUrl(k.key));
+    }
     return rows.map((d) => ({
       id: d.id,
       vendorId: d.vendorId,
       userId: d.userId,
       fullName: d.fullName,
+      photoUrl: photos.get(d.userId) ?? null,
       mobile: d.mobile,
       email: d.email,
       dateOfBirth: d.dateOfBirth,
@@ -860,7 +877,10 @@ export class FleetService {
       'vehicle',
       rows.map((r) => r.id),
     );
-    return rows.map((v) => ({
+    const photos = await Promise.all(
+      rows.map((v) => this.files.photoUrl(v.photoKey)),
+    );
+    return rows.map((v, i) => ({
       id: v.id,
       vendorId: v.vendorId,
       registrationNumber: v.registrationNumber,
@@ -871,6 +891,7 @@ export class FleetService {
       seatingCapacity: v.seatingCapacity,
       manufacturingYear: v.manufacturingYear,
       color: v.color,
+      photoUrl: photos[i],
       hasAc: v.hasAc,
       insuranceExpiry: v.insuranceExpiry,
       permitExpiry: v.permitExpiry,

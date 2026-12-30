@@ -2,6 +2,7 @@
 import { PasswordHasher } from '@nestjs/authentication';
 import type { INestApplication } from '@nestjs/common';
 import { getDrizzleToken } from '@nestjs/drizzle';
+import { InMemoryDisk, STORAGE_MODULE_OPTIONS } from '@nestjs/storage';
 import { Test } from '@nestjs/testing';
 import type { PgliteDatabase } from 'drizzle-orm/pglite';
 import type { App } from 'supertest/types.js';
@@ -28,6 +29,18 @@ export class FakeSms {
   }
 }
 
+/**
+ * Files go to memory in tests, never to the R2 bucket in `.env`. Signed links
+ * point at a fake host.
+ */
+export function memoryStorage(
+  disk = new InMemoryDisk({
+    signedUrls: { baseUrl: 'https://files.test/f', keys: ['k'.repeat(32)] },
+  }),
+) {
+  return { disk, options: { default: 'files', disks: { files: disk } } };
+}
+
 /** Extra providers to replace, e.g. `[[DistanceService, fake]]`. */
 export type Overrides = [token: unknown, value: unknown][];
 
@@ -51,6 +64,10 @@ export async function createTestApp(
     .useValue(fastHasher)
     .overrideProvider(SmsService)
     .useValue(sms);
+  if (!overrides.some(([token]) => token === STORAGE_MODULE_OPTIONS))
+    builder = builder
+      .overrideProvider(STORAGE_MODULE_OPTIONS)
+      .useValue(memoryStorage().options);
   for (const [token, value] of overrides) {
     builder = builder.overrideProvider(token as any).useValue(value);
   }

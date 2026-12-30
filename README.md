@@ -439,6 +439,31 @@ Also `GET /api/v1/admin/settlements`, `/admin/settlements/{ref}`, `/admin/vendor
 (account number masked). Money is moved outside the system (bank transfer); RazorpayX payouts can come
 later.
 
+### Documents and photos
+
+Files live in one **private** Cloudflare R2 bucket (`R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`,
+`R2_SECRET_ACCESS_KEY`, `R2_BUCKET`). Nothing is public: the API hands out signed links, 5 minutes for
+documents and 1 hour for photos. Without the R2 settings, uploads answer 503 (`FILE_STORAGE_UNAVAILABLE`).
+Tests always use an in-memory disk, never the bucket.
+
+- **Uploads** are `multipart/form-data`, at most 5 MB. The type is read from the file's bytes, not its
+  name: documents PDF, JPEG, PNG or WebP; photos JPEG, PNG or WebP. Files get random names.
+- **Documents** (`GET /api/v1/document-types` lists the types): fields `type`, `documentNumber`,
+  `issueDate`, `expiryDate` (required for licence, insurance, permit, fitness, PUC), `file` (front) and
+  `back` (optional).
+  - Vendor: `/api/v1/vendor/documents` (its own; Vendor Admin changes them),
+    `/api/v1/vendor/drivers/{id}/documents`, `/api/v1/vendor/vehicles/{id}/documents`.
+  - Each has `GET` (current; `?history=true` for all), `POST` (upload),
+    `GET /{documentId}/files/{front|back}` (a signed link, audited) and `DELETE /{documentId}`
+    (only before verification).
+  - Staff: the same under `/api/v1/admin/{vendors|drivers|vehicles}/{id}/documents`, plus
+    `POST /{documentId}/verify` (`*.approve`) and `/reject` with a reason (`*.reject`). The review queue
+    is `GET /api/v1/admin/documents?status=pending`. A newly verified document replaces the earlier
+    verified one of its type (`replaced`, kept in history).
+- **Photos**: `PUT`/`GET`/`DELETE /api/v1/me/photo` for anyone signed in;
+  `PUT /api/v1/vendor/drivers/{id}/photo` and `/api/v1/vendor/vehicles/{id}/photo` for vendors. Driver and
+  vehicle views include `photoUrl`. A new photo deletes the old file.
+
 ### Credit notes
 
 GST: an invoice cannot be changed once issued; a credit note lowers it.

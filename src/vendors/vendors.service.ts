@@ -418,7 +418,7 @@ export class VendorsService {
     return role.vendorId!;
   }
 
-  private isVendorAdmin(user: AuthUser, vendorId: string) {
+  isVendorAdmin(user: AuthUser, vendorId: string) {
     return user.roles.some(
       (r) => r.key === 'vendor_admin' && r.vendorId === vendorId,
     );

@@ -23,6 +23,8 @@ import { DispatchModule } from './dispatch/dispatch.module.js';
 import { TripsModule } from './trips/trips.module.js';
 import { BillingModule } from './billing/billing.module.js';
 import { RateLimitModule } from './security/rate-limit.module.js';
+import { DocumentsModule } from './documents/documents.module.js';
+import { FilesModule } from './files/files.module.js';
 import { CreditNotesModule } from './credit-notes/credit-notes.module.js';
 import { CorporateModule } from './corporate/corporate.module.js';
 import { TrackingModule } from './tracking/tracking.module.js';
@@ -42,6 +44,7 @@ import { SettlementsModule } from './settlements/settlements.module.js';
     RateLimitModule,
     AuditModule,
     SmsModule,
+    FilesModule,
     SettingsModule,
     AuthModule, // before AccessModule: authentication sets the user first
     AccessModule,
@@ -54,6 +57,7 @@ import { SettlementsModule } from './settlements/settlements.module.js';
     CancellationModule,
     VendorsModule,
     FleetModule,
+    DocumentsModule,
     DispatchModule,
     TripsModule,
     BillingModule,
