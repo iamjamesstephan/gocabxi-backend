@@ -109,6 +109,7 @@ export const ERROR_CODES: Readonly<Record<string, string>> = {
   'Settlement not found': 'SETTLEMENT_NOT_FOUND',
   'Someone other than its creator must approve a settlement':
     'SETTLEMENT_SAME_APPROVER',
+  'Standard pages cannot be deleted; unpublish it instead': 'STANDARD_PAGE',
   'Statement not found': 'STATEMENT_NOT_FOUND',
   'That booking belongs to another customer': 'BOOKING_OTHER_CUSTOMER',
   "That driver isn't in this vendor's pool": 'DRIVER_NOT_IN_VENDOR',
@@ -159,6 +160,7 @@ export const ERROR_CODES: Readonly<Record<string, string>> = {
   'This image is used in content; remove it there first': 'IMAGE_IN_USE',
   'This is for GoCabxi staff': 'STAFF_ONLY',
   'This is for vendor accounts': 'VENDOR_ONLY',
+  'This page has no such section': 'SECTION_NOT_FOUND',
   'This person is already on the account': 'MEMBER_EXISTS',
   'This quote has already been booked': 'QUOTE_ALREADY_BOOKED',
   'This quote has expired. Get a new quote.': 'QUOTE_EXPIRED',

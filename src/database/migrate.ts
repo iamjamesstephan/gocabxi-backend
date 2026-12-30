@@ -3,6 +3,7 @@ import { Logger } from '@nestjs/common';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import type { PgAsyncDatabase } from 'drizzle-orm/pg-core';
+import { seedStandardPages } from '../cms/standard-pages.js';
 import { seedCancellationPolicy } from '../cancellation/cancellation-policies.service.js';
 import { seedServiceTypes } from '../master-data/seed-service-types.js';
 import { seedPermissions } from '../permissions/seed-permissions.js';
@@ -43,5 +44,6 @@ export async function seedReferenceData(
   await seedPlatformSettings(db);
   await seedCancellationPolicy(db);
   await seedSupportDefaults(db);
+  await seedStandardPages(db);
   return seedPermissions(db);
 }

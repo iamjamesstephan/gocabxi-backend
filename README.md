@@ -448,10 +448,15 @@ published content, with no sign-in, under `/api/v1/content` (cached 60 s).
   public at `/api/v1/content/images/{id}.{ext}`, cached for a year (Cloudflare keeps them at the edge).
   Content refers to images by id; responses give `{ id, url, alt }` with a path, so the website adds the API
   host. An image in use can't be deleted.
-- **Pages** (`about-us`, `terms-and-conditions`, `refund-policy`, `privacy-policy`, `contact-us`, `careers`, ...):
-  `PUT /admin/cms/pages/{slug}` saves a draft (`title`, `effectiveDate`, `sections: [{ key, title, html }]`,
-  `data` for structured extras, `seo`). `POST .../publish` makes it live and `.../unpublish` takes it down.
-  The website reads `GET /content/pages/{slug}`.
+- **Pages**: the standard pages are created empty and unpublished at startup, with the sections from the UI
+  document: `about-us`, `terms-and-conditions`, `refund-policy`, `privacy-policy`, `contact-us`, `careers`, `media`
+  and `blog` (the listing intros). They can't be deleted. The admin fills them in:
+  - `PATCH /admin/cms/pages/{slug}/sections/{key}` edits one section's `title` or `html`.
+  - `PATCH /admin/cms/pages/{slug}` changes `title`, `effectiveDate`, `data` (contact numbers, address details,
+    stats, CTA) or `seo`.
+  - `PUT /admin/cms/pages/{slug}` replaces the whole draft, which is how to add a section or a new page.
+  - Edits are drafts until `POST .../publish`; `.../unpublish` takes the page down.
+  - The website reads `GET /content/pages/{slug}`.
 - **Blog and media** (`{kind}` = `blog` | `media`): `/admin/cms/posts/{kind}` and
   `/admin/cms/categories/{kind}`; authors at `/admin/cms/authors`. Status goes draft → review → published (a
   future `publishAt` schedules it) → archived, via `POST .../{id}/status`. Also `.../duplicate`. Blog posts

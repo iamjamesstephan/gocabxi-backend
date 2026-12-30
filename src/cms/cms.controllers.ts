@@ -54,6 +54,8 @@ import {
   UpdateAuthorDto,
   UpdateBannerDto,
   UpdateCategoryDto,
+  UpdatePageDto,
+  UpdateSectionDto,
   UpdatePlaceDto,
   UpdatePostDto,
   UpdateTestimonialDto,
@@ -156,6 +158,29 @@ export class AdminCmsController {
     @Body() body: SavePageDto,
   ) {
     return this.cms.savePage(user, slug, body);
+  }
+
+  /** Title, effective date, details (address, phones, stats...) or SEO. */
+  @Patch('pages/:slug')
+  @RequirePermission('cms.edit')
+  updatePage(
+    @CurrentUser() user: AuthUser,
+    @Param('slug') slug: string,
+    @Body() body: UpdatePageDto,
+  ) {
+    return this.cms.updatePage(user, slug, body);
+  }
+
+  /** One section's title or text. */
+  @Patch('pages/:slug/sections/:key')
+  @RequirePermission('cms.edit')
+  updateSection(
+    @CurrentUser() user: AuthUser,
+    @Param('slug') slug: string,
+    @Param('key') key: string,
+    @Body() body: UpdateSectionDto,
+  ) {
+    return this.cms.updateSection(user, slug, key, body);
   }
 
   @Post('pages/:slug/publish')

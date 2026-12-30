@@ -81,6 +81,73 @@ describe('CMS (e2e)', () => {
     await close();
   });
 
+  it('has the standard pages ready to fill in, unpublished', async () => {
+    const pages = await as(marketing)
+      .get('/api/v1/admin/cms/pages')
+      .expect(200);
+    expect(pages.body.map((p: any) => p.slug)).toEqual([
+      'about-us',
+      'blog',
+      'careers',
+      'contact-us',
+      'media',
+      'privacy-policy',
+      'refund-policy',
+      'terms-and-conditions',
+    ]);
+    expect(pages.body.every((p: any) => p.published === false)).toBe(true);
+    const terms = pages.body.find(
+      (p: any) => p.slug === 'terms-and-conditions',
+    );
+    expect(terms.draft.sections[4]).toEqual({
+      key: 'booking-terms',
+      title: 'Booking Terms',
+      html: '',
+    });
+    await http().get('/api/v1/content/pages/contact-us').expect(404);
+
+    // The admin edits one section, and the details, then publishes.
+    const url = '/api/v1/admin/cms/pages/contact-us';
+    await as(marketing)
+      .patch(`${url}/sections/business-address`, {
+        html: '<p>12 Anna Salai, Chennai 600002</p>',
+      })
+      .expect(200);
+    const details = await as(marketing)
+      .patch(url, {
+        data: { customerSupportPhone: '+914400000000', workingHours: '24x7' },
+        seo: { title: 'Contact GoCabxi' },
+      })
+      .expect(200);
+    expect(details.body.draft.sections.map((s: any) => s.key)).toEqual([
+      'introduction',
+      'business-address',
+    ]);
+    const missing = await as(marketing)
+      .patch(`${url}/sections/nope`, { html: 'x' })
+      .expect(404);
+    expect(missing.body.code).toBe('SECTION_NOT_FOUND');
+    await as(marketing).post(`${url}/publish`).expect(200);
+    const live = await http()
+      .get('/api/v1/content/pages/contact-us')
+      .expect(200);
+    expect(live.body).toMatchObject({
+      title: 'Contact Us',
+      sections: [
+        { key: 'introduction', html: '' },
+        {
+          key: 'business-address',
+          html: '<p>12 Anna Salai, Chennai 600002</p>',
+        },
+      ],
+      data: { customerSupportPhone: '+914400000000', workingHours: '24x7' },
+      seo: { title: 'Contact GoCabxi' },
+    });
+    const keep = await as(marketing).delete(url).expect(409);
+    expect(keep.body.code).toBe('STANDARD_PAGE');
+    await as(marketing).post(`${url}/unpublish`).expect(200);
+  });
+
   let hero: { id: string; url: string };
   it('stores website images and serves them publicly with long caching', async () => {
     hero = await image('Sedan on the ECR');

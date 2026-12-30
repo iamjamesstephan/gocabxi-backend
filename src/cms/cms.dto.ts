@@ -1,4 +1,9 @@
-import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
+import {
+  ApiProperty,
+  ApiPropertyOptional,
+  OmitType,
+  PartialType,
+} from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
@@ -152,6 +157,27 @@ export class SavePageDto {
   @ValidateNested()
   @Type(() => SeoDto)
   seo?: SeoDto;
+}
+
+/** Any of: title, effective date, details, SEO. Sections are edited one at a time. */
+export class UpdatePageDto extends PartialType(
+  OmitType(SavePageDto, ['sections'] as const),
+) {}
+
+export class UpdateSectionDto {
+  @ApiPropertyOptional({ example: 'Our Mission' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(150)
+  title?: string;
+
+  @ApiPropertyOptional({
+    example: '<p>Safe, fair-priced travel across Tamil Nadu.</p>',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100_000)
+  html?: string;
 }
 
 export class CreatePostDto {

@@ -29,8 +29,11 @@ import {
   type PostKind,
   type Seo,
 } from './cms-content.js';
+import { STANDARD_PAGES } from './standard-pages.js';
 import type {
   CreatePostDto,
+  UpdatePageDto,
+  UpdateSectionDto,
   PostStatusDto,
   SavePageDto,
   UpdatePostDto,
@@ -105,6 +108,51 @@ export class CmsAdminService {
     return this.page(slug);
   }
 
+  /** Changes the title, effective date, details or SEO of the draft; sections stay. */
+  async updatePage(user: AuthUser, slug: string, body: UpdatePageDto) {
+    const page = await this.findPage(slug);
+    const draft = { ...(page.draft as PageContent) };
+    if (body.title !== undefined) draft.title = body.title.trim();
+    if (body.effectiveDate !== undefined)
+      draft.effectiveDate = body.effectiveDate;
+    if (body.data !== undefined) draft.data = body.data;
+    if (body.seo !== undefined) draft.seo = body.seo;
+    await this.writeDraft(user, page.id, draft);
+    return this.page(slug);
+  }
+
+  /** Edits one section of the draft. */
+  async updateSection(
+    user: AuthUser,
+    slug: string,
+    key: string,
+    body: UpdateSectionDto,
+  ) {
+    const page = await this.findPage(slug);
+    const draft = { ...(page.draft as PageContent) };
+    const index = draft.sections.findIndex((s) => s.key === key);
+    if (index < 0) throw new NotFoundException('This page has no such section');
+    const current = draft.sections[index];
+    draft.sections = draft.sections.map((s, i) =>
+      i === index
+        ? {
+            ...current,
+            ...(body.title !== undefined ? { title: body.title.trim() } : {}),
+            ...(body.html !== undefined ? { html: cleanHtml(body.html) } : {}),
+          }
+        : s,
+    );
+    await this.writeDraft(user, page.id, draft);
+    return this.page(slug);
+  }
+
+  private async writeDraft(user: AuthUser, id: string, draft: PageContent) {
+    await this.db
+      .update(cmsPages)
+      .set({ draft, updatedBy: user.id, updatedAt: new Date() })
+      .where(eq(cmsPages.id, id));
+  }
+
   async publishPage(user: AuthUser, slug: string) {
     const page = await this.findPage(slug);
     await this.db.transaction(async (tx) => {
@@ -149,6 +197,10 @@ export class CmsAdminService {
   }
 
   async deletePage(user: AuthUser, slug: string) {
+    if (STANDARD_PAGES.has(slug))
+      throw new ConflictException(
+        'Standard pages cannot be deleted; unpublish it instead',
+      );
     const page = await this.findPage(slug);
     await this.db.transaction(async (tx) => {
       await tx.delete(cmsPages).where(eq(cmsPages.id, page.id));
