@@ -537,4 +537,38 @@ describe('Live tracking (e2e)', () => {
     ).toBe(8);
     expect(await db.select().from(tripLocations)).toHaveLength(0);
   });
+
+  it('keeps vendor accounts out of every admin route', async () => {
+    for (const url of [
+      '/api/v1/admin/trips',
+      `/api/v1/admin/bookings/${ref}/trip`,
+      '/api/v1/admin/bookings',
+      '/api/v1/admin/drivers',
+      '/api/v1/admin/vehicles',
+      '/api/v1/admin/invoices',
+      '/api/v1/admin/support/tickets',
+      '/api/v1/admin/dispatch/queue',
+    ]) {
+      const res = await as(vendorToken).get(url);
+      expect([url, res.status, res.body.code]).toEqual([
+        url,
+        403,
+        'STAFF_ONLY',
+      ]);
+    }
+    // A write the vendor role holds the permission for (support.create).
+    const write = await as(vendorToken)
+      .post('/api/v1/admin/support/tickets', { subject: 'x' })
+      .expect(403);
+    expect(write.body.code).toBe('STAFF_ONLY');
+    // Their own portal still works, and staff keep the admin panel.
+    await as(vendorToken).get('/api/v1/vendor/offers').expect(200);
+    await as(ops).get('/api/v1/admin/trips').expect(200);
+    await as(superAdmin).get('/api/v1/admin/drivers').expect(200);
+    // A customer has no admin permissions at all.
+    const customerRes = await as(customer)
+      .get('/api/v1/admin/trips')
+      .expect(403);
+    expect(customerRes.body.code).toBe('FORBIDDEN');
+  });
 });

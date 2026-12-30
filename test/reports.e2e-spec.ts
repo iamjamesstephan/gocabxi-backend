@@ -645,7 +645,7 @@ describe('Reports and dashboard (e2e)', () => {
     const vendorDenied = await as(vendorToken)
       .get('/api/v1/admin/reports/revenue')
       .expect(403);
-    expect(vendorDenied.body.code).toBe('PLATFORM_STAFF_ONLY');
+    expect(vendorDenied.body.code).toBe('STAFF_ONLY');
     await as(vendorToken).get('/api/v1/admin/dashboard').expect(403);
     await as(customer).get('/api/v1/vendor/dashboard').expect(403);
   });

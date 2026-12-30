@@ -65,6 +65,25 @@ describe('PermissionPolicy', () => {
     const admin = user([{ key: 'admin', scope: 'platform', vendorId: null }]);
     await expect(policy.has(admin, 'roles.view')).resolves.toBe(true);
     expect(has).toHaveBeenCalledWith(admin.id, 'roles.view');
-    expect(policy.has(null, 'roles.view')).toBe(false);
+    await expect(policy.has(null, 'roles.view')).resolves.toBe(false);
+  });
+
+  it('keeps vendor accounts out of admin routes, even with the permission', async () => {
+    has.mockResolvedValue(true);
+    const vendorAdmin = user([
+      { key: 'vendor_admin', scope: 'vendor', vendorId: 'v1' },
+    ]);
+    const admin = user([{ key: 'admin', scope: 'platform', vendorId: null }]);
+    await expect(
+      policy.has(vendorAdmin, 'bookings.view', true),
+    ).rejects.toThrow('This is for GoCabxi staff');
+    await expect(policy.has(vendorAdmin, 'bookings.view', false)).resolves.toBe(
+      true,
+    );
+    await expect(policy.has(admin, 'bookings.view', true)).resolves.toBe(true);
+    has.mockResolvedValue(false);
+    await expect(policy.has(vendorAdmin, 'pricing.edit', true)).resolves.toBe(
+      false,
+    );
   });
 });
